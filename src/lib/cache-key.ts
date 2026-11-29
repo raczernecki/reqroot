@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 // Podbij, gdy zmienisz prompt lub schemat: stare wpisy przestaną trafiać w cache
 // (zamiast serwować wyniki wygenerowane starą wersją).
-export const PROMPT_VERSION = "v2"; // v2: wynik przez wymuszony tool_use (multi-provider)
+export const PROMPT_VERSION = "v3"; // v3: bogatsza analiza (odpowiedzi, firma, priorytety)
 
 const TRACKING_PARAMS = /^(utm_|fbclid$|gclid$|ref$|refid$|trk$|trackingId$)/i;
 

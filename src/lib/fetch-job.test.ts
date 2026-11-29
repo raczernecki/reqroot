@@ -19,3 +19,14 @@ describe("fetchJob (SSRF)", () => {
     },
   );
 });
+
+describe("extractJob: strona firmy", () => {
+  it("bierze URL firmy z hiringOrganization.sameAs", () => {
+    const html = `<script type="application/ld+json">{"@type":"JobPosting","title":"Dev","description":"<p>opis</p>","hiringOrganization":{"@type":"Organization","name":"ACME","sameAs":"https://acme.example"}}</script>`;
+    expect(extractJob(html).companyUrl).toBe("https://acme.example/");
+  });
+  it("ignoruje niebezpieczne schematy", () => {
+    const html = `<script type="application/ld+json">{"@type":"JobPosting","title":"Dev","description":"<p>opis</p>","hiringOrganization":{"url":"javascript:alert(1)"}}</script>`;
+    expect(extractJob(html).companyUrl).toBeNull();
+  });
+});

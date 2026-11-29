@@ -5,31 +5,40 @@ import { Redis } from "@upstash/redis";
 // tańszy obliczeniowo niż dokładny log żądań.
 const LIMIT = Number(process.env.RATE_LIMIT_PER_HOUR ?? 10);
 
-let limiter: Ratelimit | null | undefined;
+const BUCKETS = {
+  analyze: { limit: LIMIT, prefix: "reqroot:analyze" },
+  // Pogłębienia klika się częściej (kilka tematów na analizę), więc limit jest wyższy.
+  "deep-dive": { limit: Number(process.env.DEEP_DIVE_LIMIT_PER_HOUR ?? 30), prefix: "reqroot:deep-dive" },
+} as const;
+type Bucket = keyof typeof BUCKETS;
 
-function getLimiter(): Ratelimit | null {
-  if (limiter !== undefined) return limiter;
+const limiters = new Map<Bucket, Ratelimit | null>();
+
+function getLimiter(bucket: Bucket): Ratelimit | null {
+  if (limiters.has(bucket)) return limiters.get(bucket)!;
   // Integracja Upstash w Vercel Marketplace ustawia KV_REST_API_*, a konsola Upstash daje UPSTASH_REDIS_REST_*.
   // Akceptujemy oba zestawy nazw.
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
   if (!url || !token) {
-    limiter = null;
-    return limiter;
+    limiters.set(bucket, null);
+    return null;
   }
-  limiter = new Ratelimit({
+  const { limit, prefix } = BUCKETS[bucket];
+  const l = new Ratelimit({
     redis: new Redis({ url, token }),
-    limiter: Ratelimit.slidingWindow(LIMIT, "1 h"),
-    prefix: "reqroot:analyze",
+    limiter: Ratelimit.slidingWindow(limit, "1 h"),
+    prefix,
     analytics: false,
   });
-  return limiter;
+  limiters.set(bucket, l);
+  return l;
 }
 
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number; reason: string };
 
-export async function checkRateLimit(identifier: string): Promise<RateLimitResult> {
-  const l = getLimiter();
+export async function checkRateLimit(identifier: string, bucket: Bucket = "analyze"): Promise<RateLimitResult> {
+  const l = getLimiter(bucket);
   if (!l) {
     // Fail closed na produkcji: brak limitera = brak ochrony portfela.
     if (process.env.NODE_ENV === "production") {

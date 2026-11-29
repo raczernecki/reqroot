@@ -16,7 +16,7 @@ const PROVIDERS = {
     return new AnthropicCompatibleLLM({
       provider: "deepseek",
       model: process.env.LLM_MODEL ?? "deepseek-flash",
-      maxTokens: Number(process.env.LLM_MAX_TOKENS ?? 8192),
+      maxTokens: Number(process.env.LLM_MAX_TOKENS ?? 16384),
       client: new Anthropic({ apiKey, baseURL: "https://api.deepseek.com/anthropic" }).messages,
     });
   },

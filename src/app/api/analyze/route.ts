@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     const url = "url" in input ? input.url : null;
     const job = "url" in input
       ? await fetchJob(input.url)
-      : { source: "pasted" as const, title: input.title ?? "", text: input.text };
+      : { source: "pasted" as const, title: input.title ?? "", text: input.text, companyUrl: null };
 
     // 3. Cache: kluczem jest TREŚĆ, nie URL. Ten sam URL z nową treścią = nowa analiza,
     //    ta sama treść pod innym URL-em (np. repost) = trafienie w cache.
@@ -56,6 +56,7 @@ export async function POST(req: Request) {
       normalizedUrl: url ? normalizeUrl(url) : null,
       extractionSource: job.source,
       model,
+      companyUrl: job.companyUrl,
       data: analysis,
     });
     return NextResponse.json({ slug, cached: false });
