@@ -14,6 +14,8 @@ const BUCKETS = {
   // Research to dwa wywołania modelu, a klika się go raz na analizę.
   "company-research": { limit: Number(process.env.COMPANY_RESEARCH_LIMIT_PER_HOUR ?? 10), prefix: "reqroot:company-research" },
   grade: { limit: Number(process.env.GRADE_LIMIT_PER_HOUR ?? 120), prefix: "reqroot:grade" },
+  // Wgranie CV: parsowanie PDF kosztuje CPU, a nikt nie wgrywa CV 20 razy na godzinę.
+  cv: { limit: 20, prefix: "reqroot:cv" },
 } as const;
 type Bucket = keyof typeof BUCKETS;
 
