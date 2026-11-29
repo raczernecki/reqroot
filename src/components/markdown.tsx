@@ -13,13 +13,13 @@ import rehypeHighlight from "rehype-highlight";
  */
 export function Markdown({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <div className={`prose prose-sm max-w-none dark:prose-invert prose-pre:p-0 prose-pre:bg-transparent prose-code:before:content-none prose-code:after:content-none ${className}`}>
+    <div className={`prose prose-sm max-w-none prose-pre:p-0 prose-pre:bg-transparent prose-code:before:content-none prose-code:after:content-none ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
         components={{
           a: (props) => <a {...props} target="_blank" rel="noopener noreferrer nofollow" />,
-          pre: (props) => <pre {...props} className="overflow-x-auto rounded-md text-[13px]" />,
+          pre: (props) => <pre {...props} className="overflow-x-auto text-[13px]" />,
         }}
       >
         {children}

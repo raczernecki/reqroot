@@ -6,10 +6,7 @@ import { listAnalyses } from "@/lib/analysis-repo";
 export default function Page() {
   return (
     <main className="mx-auto w-full max-w-3xl p-6 space-y-6">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-3xl font-bold">Twoje analizy</h1>
-        <Link href="/" className="text-sm underline">+ Nowa analiza</Link>
-      </div>
+      <h1 className="pt-6 text-3xl font-light tracking-tight">Twoje <b className="font-bold">analizy</b></h1>
       <Suspense fallback={<p>Wczytuję…</p>}>
         <List />
       </Suspense>

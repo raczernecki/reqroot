@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AnalysisView } from "@/components/analysis-view";
 import { getAnalysisBySlug, getCompanyResearch, getDeepDives } from "@/lib/analysis-repo";
@@ -12,10 +11,6 @@ import { COMPANY_RESEARCH_VERSION } from "@/lib/company-research";
 export default function Page({ params }: PageProps<"/analiza/[slug]">) {
   return (
     <main className="mx-auto w-full max-w-5xl p-6 space-y-6">
-      <nav className="flex gap-4 text-sm">
-        <Link href="/" className="underline">← Nowa analiza</Link>
-        <Link href="/analizy" className="underline">Twoje analizy</Link>
-      </nav>
       <Suspense fallback={<p>Wczytuję analizę…</p>}>
         <Content params={params} />
       </Suspense>

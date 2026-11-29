@@ -1,27 +1,104 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/*
+ * Ciemny motyw sterowany KLASĄ .dark na <html> (ustawia ją next-themes), a nie samym
+ * media query. Dzięki temu działa i "jak w systemie", i ręczny przełącznik.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens skopiowane ze strony domowej (rczernecki-hub): ciepły "papier", atrament,
+ * rdza jako kolor główny w jasnym motywie i morska zieleń w ciemnym. Komponenty używają
+ * nazw semantycznych (bg-primary, text-muted-foreground), a nie surowych kolorów,
+ * więc zmiana motywu to podmiana zmiennych, bez dotykania komponentów.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #ededea;
+  --foreground: #1a1a1a;
+  --card: #e4e2de;
+  --primary: #632000;
+  --primary-foreground: #ededea;
+  --primary-hover: #00635a;
+  --muted: #e4e2de;
+  --muted-foreground: #45433d;
+  --border: #632000;
+  --border-subtle: #c4c1bb;
+  --ring: #b0603f;
+  --link: #632000;
+}
+
+.dark {
+  --background: #141412;
+  --foreground: #ededea;
+  --card: #1c1c1a;
+  --primary: #00635a;
+  --primary-foreground: #dcdad5;
+  --primary-hover: #632000;
+  --muted: #1c1c1a;
+  --muted-foreground: #d6d3cd;
+  --border: #00635a;
+  --border-subtle: #2e2c28;
+  --ring: #29a399;
+  --link: #29a399;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --font-sans: var(--font-roboto), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Strona domowa ma --radius: 0, czyli ostre rogi wszędzie. */
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    /* Domyślna ramka: subtelna; mocna (border-border) tylko tam, gdzie jest akcentem. */
+    border-color: var(--border-subtle);
+    outline-color: color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+  }
+  html {
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+  html.dark {
+    /* Natywne kontrolki (scrollbar, input) też w ciemnym wariancie. */
+    color-scheme: dark;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Typografia (prose) czyta kolory z tokenów, więc nie potrzebuje prose-invert. */
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-links: var(--link);
+  --tw-prose-code: var(--foreground);
+  --tw-prose-quotes: var(--muted-foreground);
+  --tw-prose-quote-borders: var(--border-subtle);
+  --tw-prose-bullets: var(--muted-foreground);
+  --tw-prose-counters: var(--muted-foreground);
+  --tw-prose-hr: var(--border-subtle);
+  --tw-prose-th-borders: var(--border-subtle);
+  --tw-prose-td-borders: var(--border-subtle);
 }
