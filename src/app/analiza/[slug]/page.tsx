@@ -10,7 +10,7 @@ import { DEEP_DIVE_VERSION } from "@/lib/analyze";
 // cache'owany przez "use cache" w getAnalysisBySlug.
 export default function Page({ params }: PageProps<"/analiza/[slug]">) {
   return (
-    <main className="mx-auto max-w-3xl p-6 space-y-6">
+    <main className="mx-auto w-full max-w-5xl p-6 space-y-6">
       <nav className="flex gap-4 text-sm">
         <Link href="/" className="underline">← Nowa analiza</Link>
         <Link href="/analizy" className="underline">Twoje analizy</Link>
