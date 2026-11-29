@@ -1,46 +1,38 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { auth } from "@/lib/auth";
 
-// Tymczasowa bramka na etap "tylko dla mnie": HTTP Basic Auth.
-// Zastąpimy ją prawdziwym logowaniem (np. Auth.js) przy multiuser.
-// Gotcha: Basic Auth ma sens tylko po HTTPS (Vercel zapewnia to domyślnie).
-export function proxy(req: NextRequest) {
-  const password = process.env.APP_PASSWORD;
-  if (!password) {
-    // Fail closed: brak skonfigurowanego hasła = brak dostępu, nie "otwarte dla wszystkich".
-    return new NextResponse("APP_PASSWORD nie jest ustawione", { status: 503 });
-  }
-  const header = req.headers.get("authorization") ?? "";
-  const [scheme, encoded] = header.split(" ");
-  if (scheme === "Basic" && encoded) {
-    const decoded = decodeBasic(encoded);
-    // Login jest ignorowany: liczy się tylko hasło (wszystko po pierwszym ":").
-    const pass = decoded?.slice(decoded.indexOf(":") + 1);
-    if (pass !== undefined && timingSafeEqual(pass, password)) return NextResponse.next();
-  }
-  return new NextResponse("Wymagane logowanie", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Reqroot"' },
-  });
-}
+// Strony dostępne bez logowania. Wszystko inne wymaga sesji.
+const PUBLIC_PAGES = new Set(["/logowanie", "/rejestracja", "/zapomnialem-hasla", "/nowe-haslo"]);
 
-// atob zwraca "binary string" (1 znak = 1 bajt), a przeglądarki kodują dane jako UTF-8.
-// Bez TextDecoder hasło z polskimi znakami nigdy by nie pasowało.
-// Śmieci w nagłówku (niepoprawne base64) = brak autoryzacji, nie 500.
-function decodeBasic(encoded: string): string | undefined {
-  try {
-    return new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
-  } catch {
-    return undefined;
-  }
-}
+/**
+ * Bramka logowania (zastępuje Basic Auth z etapu "tylko dla mnie").
+ * Next.js 16 uruchamia proxy w runtime Node, więc możemy sprawdzić sesję naprawdę,
+ * a nie tylko obecność cookie. Dzięki cookie cache to zwykle sama weryfikacja podpisu, bez bazy.
+ *
+ * To pierwsza linia obrony, nie jedyna: każdy route handler i tak sprawdza usera sam
+ * (defense in depth), bo matcher proxy łatwo przypadkiem zawęzić.
+ */
+export async function proxy(req: NextRequest) {
+  const { pathname, search } = req.nextUrl;
+  // Endpointy Better Auth (logowanie, rejestracja, link z maila) muszą działać bez sesji.
+  if (pathname.startsWith("/api/auth/")) return NextResponse.next();
 
-// Porównanie w stałym czasie, żeby nie zdradzać długości wspólnego prefiksu (timing attack).
-function timingSafeEqual(a: string, b: string): boolean {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  const session = await auth().api.getSession({ headers: req.headers });
+
+  if (PUBLIC_PAGES.has(pathname)) {
+    // Zalogowany nie potrzebuje formularza logowania.
+    return session ? NextResponse.redirect(new URL("/", req.url)) : NextResponse.next();
   }
-  return diff === 0;
+  if (session) return NextResponse.next();
+
+  // API: 401 w JSON-ie (fetch w kliencie nie powinien dostać HTML-a strony logowania).
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Zaloguj się", code: "unauthorized" }, { status: 401 });
+  }
+  const login = new URL("/logowanie", req.url);
+  // Powrót po zalogowaniu. Tylko ścieżka względna: pełny URL w parametrze to klasyczny open redirect.
+  if (pathname !== "/") login.searchParams.set("next", pathname + search);
+  return NextResponse.redirect(login);
 }
 
 export const config = {
