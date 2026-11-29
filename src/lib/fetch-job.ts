@@ -91,9 +91,11 @@ export function extractJob(html: string): ExtractedJob {
     try {
       const job = findJobPosting(JSON.parse(s.textContent ?? ""));
       if (job?.description) {
-        const { document: d } = parseHTML(`<div>${job.description}</div>`);
+        // Gotcha: w linkedom document.textContent dla fragmentu to null,
+        // więc parsujemy pełny dokument i czytamy body.
+        const { document: d } = parseHTML(`<!doctype html><html><body>${job.description}</body></html>`);
         const extra = JSON.stringify({ ...job, description: undefined }, null, 1);
-        return { source: "json-ld", title: job.title ?? "", text: `${d.textContent}\n\nMetadane:\n${extra}` };
+        return { source: "json-ld", title: job.title ?? "", text: `${d.body.textContent ?? ""}\n\nMetadane:\n${extra}` };
       }
     } catch {
       /* uszkodzony JSON-LD, próbujemy dalej */

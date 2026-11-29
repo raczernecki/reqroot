@@ -6,7 +6,7 @@ import { AnalysisSchema, type Analysis } from "./schema";
 // Ten moduł nigdy nie może trafić do bundla klienta (importuj go tylko z route handlerów).
 const client = new Anthropic();
 
-const MODEL = process.env.ANALYSIS_MODEL ?? "claude-sonnet-5-5";
+export const MODEL = process.env.ANALYSIS_MODEL ?? "claude-sonnet-5-5";
 const MAX_INPUT_CHARS = 30_000;
 
 const SYSTEM = `Jesteś doświadczonym rekruterem technicznym i mentorem.
