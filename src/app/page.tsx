@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 
 export default function Home() {
   const router = useRouter();
@@ -36,21 +35,27 @@ export default function Home() {
 
   return (
     <main className="mx-auto w-full max-w-3xl p-6 space-y-6">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-3xl font-bold">Reqroot</h1>
-        <Link href="/analizy" className="text-sm underline">Twoje analizy</Link>
+      <div className="pt-6 md:pt-12">
+        <p className="mb-4 text-xs uppercase tracking-[0.14em] text-muted-foreground">Analiza ogłoszeń o pracę</p>
+        <h1 className="text-4xl font-light leading-tight tracking-tight md:text-5xl">
+          Wklej ogłoszenie,
+          <span className="block font-bold">przygotuj się do rozmowy.</span>
+        </h1>
+        <p className="mt-4 font-light text-muted-foreground">
+          Wymagania, technologie, widełki, plan nauki, pytania z odpowiedziami i trening z oceną AI.
+        </p>
       </div>
       <form onSubmit={submit} className="space-y-3">
-        <input className="w-full rounded border p-2" type="url" placeholder="https://… link do ogłoszenia" value={url} onChange={(e) => setUrl(e.target.value)} required={!showPaste} />
-        <button type="button" className="text-sm underline" onClick={() => setShowPaste((v) => !v)}>
+        <input className="w-full border border-border bg-background p-3" type="url" placeholder="https://… link do ogłoszenia" value={url} onChange={(e) => setUrl(e.target.value)} required={!showPaste} />
+        <button type="button" className="block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setShowPaste((v) => !v)}>
           {showPaste ? "Użyj linku" : "Strona blokuje pobieranie? Wklej treść"}
         </button>
-        {showPaste && <textarea className="h-48 w-full rounded border p-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="Treść ogłoszenia (min. 200 znaków)" />}
-        <button disabled={loading} className="rounded bg-black px-4 py-2 text-white disabled:opacity-50">
+        {showPaste && <textarea className="h-48 w-full border border-border bg-background p-3" value={text} onChange={(e) => setText(e.target.value)} placeholder="Treść ogłoszenia (min. 200 znaków)" />}
+        <button disabled={loading} className="bg-primary px-6 py-3 text-xs font-bold uppercase tracking-[0.1em] text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">
           {loading ? "Analizuję… (do minuty)" : "Analizuj"}
         </button>
       </form>
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <p className="text-red-700 dark:text-red-400">{error}</p>}
     </main>
   );
 }

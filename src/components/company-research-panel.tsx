@@ -44,10 +44,10 @@ export function CompanyResearchPanel({ slug, initial }: { slug: string; initial:
   if (!state) {
     return (
       <div className="mt-4">
-        <button onClick={run} disabled={loading} className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50">
+        <button onClick={run} disabled={loading} className="bg-primary px-3 py-1 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">
           {loading ? "Szukam w sieci… (do 2 min)" : "Zbadaj firmę w sieci (ze źródłami)"}
         </button>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       </div>
     );
   }
@@ -60,10 +60,10 @@ export function CompanyResearchPanel({ slug, initial }: { slug: string; initial:
     .filter((g) => g.facts.length > 0);
 
   return (
-    <div className="mt-4 rounded border p-4 text-sm">
+    <div className="mt-4 border p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="font-semibold">Research: {r.identifiedCompany}</h4>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${conf.cls}`}>{conf.label}</span>
+        <span className={`px-2 py-0.5 text-xs font-medium ${conf.cls}`}>{conf.label}</span>
         <span className="text-xs opacity-60">stan na {new Date(state.researchedAt).toLocaleDateString("pl-PL")}</span>
       </div>
       <Markdown className="mt-2">{r.summary}</Markdown>
@@ -76,7 +76,7 @@ export function CompanyResearchPanel({ slug, initial }: { slug: string; initial:
               <li key={f.text}>
                 {f.text}{" "}
                 {f.sources.map((n) => (
-                  <a key={n} href={`#zrodlo-${n}`} className="align-super text-xs text-blue-700 dark:text-blue-300">[{n}]</a>
+                  <a key={n} href={`#zrodlo-${n}`} className="align-super text-xs text-link">[{n}]</a>
                 ))}
               </li>
             ))}

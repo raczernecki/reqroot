@@ -38,10 +38,10 @@ export function DeepDivePanel({ slug, topicIndex, initial }: { slug: string; top
   if (!data) {
     return (
       <div className="mt-2">
-        <button onClick={expand} disabled={loading} className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50">
+        <button onClick={expand} disabled={loading} className="bg-primary px-3 py-1 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50">
           {loading ? "Generuję materiał… (1–3 min)" : "Rozwiń: wiedza, pytania, ćwiczenia, materiały"}
         </button>
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       </div>
     );
   }
@@ -80,8 +80,8 @@ export function DeepDivePanel({ slug, topicIndex, initial }: { slug: string; top
         <div>
           <h4 className="font-semibold">Ćwiczenia</h4>
           {data.exercises.map((e) => (
-            <div key={e.title} className="mt-2 rounded border p-2">
-              <b>{e.title}</b> <span className={`rounded-full px-2 py-0.5 text-xs ${DIFF_CLS[e.difficulty]}`}>{DIFFICULTY[e.difficulty]}</span>
+            <div key={e.title} className="mt-2 border p-2">
+              <b>{e.title}</b> <span className={`px-2 py-0.5 text-xs ${DIFF_CLS[e.difficulty]}`}>{DIFFICULTY[e.difficulty]}</span>
               <Markdown>{e.task}</Markdown>
               {e.hints.length > 0 && (
                 <details><summary className="cursor-pointer">Podpowiedzi</summary><ul className="list-disc pl-5">{e.hints.map((h) => <li key={h}>{h}</li>)}</ul></details>
