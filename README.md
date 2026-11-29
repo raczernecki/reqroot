@@ -18,6 +18,7 @@ Sprawdzenie przed PR: `npx tsc --noEmit && npm test && npm run lint && npm run b
 - [Case study #1: rdzeń analizatora](docs/case-study-01-core.md): architektura, bezpieczeństwo, cache, rate limiting i jak to odtworzyć samemu.
 - [Case study #2: wymienny dostawca LLM (DeepSeek + Anthropic)](docs/case-study-02-llm-provider.md)
 - [Case study #3: migracje bazy bez terminala](docs/case-study-03-migrations.md)
+- [Case study #4: bogatsze treści, pogłębienie na żądanie, historia](docs/case-study-04-deep-dive.md)
 
 ## Licencja
 AGPL-3.0

@@ -27,7 +27,7 @@ function isPrivateAddress(ip: string): boolean {
   );
 }
 
-async function assertPublicUrl(raw: string): Promise<URL> {
+export async function assertPublicUrl(raw: string): Promise<URL> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -92,7 +92,27 @@ function findJobPosting(node: unknown): JobPosting | null {
   return findJobPosting(obj["@graph"]);
 }
 
-export type ExtractedJob = { source: "json-ld" | "readability"; title: string; text: string };
+export type ExtractedJob = {
+  source: "json-ld" | "readability";
+  title: string;
+  text: string;
+  /** Strona firmy z danych strukturalnych ogłoszenia, nie od modelu (model zgaduje domeny). */
+  companyUrl: string | null;
+};
+
+function companyUrlFrom(job: JobPosting): string | null {
+  const org = job.hiringOrganization as { sameAs?: unknown; url?: unknown } | undefined;
+  for (const c of [org?.sameAs, org?.url].flat()) {
+    if (typeof c !== "string") continue;
+    try {
+      const u = new URL(c);
+      if (u.protocol === "https:" || u.protocol === "http:") return u.toString();
+    } catch {
+      /* pomijamy */
+    }
+  }
+  return null;
+}
 
 export function extractJob(html: string): ExtractedJob {
   const { document } = parseHTML(html);
@@ -106,7 +126,12 @@ export function extractJob(html: string): ExtractedJob {
         // więc parsujemy pełny dokument i czytamy body.
         const { document: d } = parseHTML(`<!doctype html><html><body>${job.description}</body></html>`);
         const extra = JSON.stringify({ ...job, description: undefined }, null, 1);
-        return { source: "json-ld", title: job.title ?? "", text: `${d.body.textContent ?? ""}\n\nMetadane:\n${extra}` };
+        return {
+          source: "json-ld",
+          title: job.title ?? "",
+          text: `${d.body.textContent ?? ""}\n\nMetadane:\n${extra}`,
+          companyUrl: companyUrlFrom(job),
+        };
       }
     } catch {
       /* uszkodzony JSON-LD, próbujemy dalej */
@@ -118,7 +143,7 @@ export function extractJob(html: string): ExtractedJob {
   if (!article?.textContent || article.textContent.trim().length < 200) {
     throw new FetchJobError("Nie udało się wyciągnąć treści ogłoszenia, wklej ją ręcznie");
   }
-  return { source: "readability", title: article.title ?? "", text: article.textContent };
+  return { source: "readability", title: article.title ?? "", text: article.textContent, companyUrl: null };
 }
 
 export async function fetchJob(url: string): Promise<ExtractedJob> {

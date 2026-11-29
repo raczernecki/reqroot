@@ -1,9 +1,9 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { db, schema } from "@/db";
-import type { Analysis } from "./schema";
+import { upcastAnalysis, type Analysis, type DeepDive } from "./schema";
 
-const { analyses } = schema;
+const { analyses, deepDives } = schema;
 
 export async function findByCacheKey(key: string) {
   const [row] = await db().select({ slug: analyses.slug }).from(analyses).where(eq(analyses.cacheKey, key)).limit(1);
@@ -17,6 +17,7 @@ export async function saveAnalysis(input: {
   normalizedUrl: string | null;
   extractionSource: string;
   model: string;
+  companyUrl: string | null;
   data: Analysis;
 }): Promise<string> {
   // ON CONFLICT DO NOTHING: jeśli równoległe żądanie zapisało to samo ogłoszenie
@@ -43,7 +44,51 @@ export async function getAnalysisBySlug(slug: string) {
   cacheLife("max");
   cacheTag(`analysis:${slug}`);
   const [row] = await db().select().from(analyses).where(eq(analyses.slug, slug)).limit(1);
-  return row ?? null;
+  if (!row) return null;
+  return { ...row, data: upcastAnalysis(row.data) };
+}
+
+// --- Pogłębienia -----------------------------------------------------------
+
+export async function getDeepDives(analysisId: string, promptVersion: string) {
+  "use cache";
+  cacheLife("max");
+  cacheTag(deepDivesTag(analysisId));
+  return db()
+    .select({ topicIndex: deepDives.topicIndex, data: deepDives.data })
+    .from(deepDives)
+    .where(and(eq(deepDives.analysisId, analysisId), eq(deepDives.promptVersion, promptVersion)));
+}
+
+export async function findDeepDive(analysisId: string, topicIndex: number, promptVersion: string) {
+  const [row] = await db()
+    .select({ data: deepDives.data })
+    .from(deepDives)
+    .where(and(eq(deepDives.analysisId, analysisId), eq(deepDives.topicIndex, topicIndex), eq(deepDives.promptVersion, promptVersion)))
+    .limit(1);
+  return row?.data ?? null;
+}
+
+export async function saveDeepDive(input: {
+  analysisId: string;
+  topicIndex: number;
+  topic: string;
+  model: string;
+  promptVersion: string;
+  data: DeepDive;
+}): Promise<DeepDive> {
+  const [inserted] = await db()
+    .insert(deepDives)
+    .values(input)
+    .onConflictDoNothing()
+    .returning({ data: deepDives.data });
+  revalidateTag(deepDivesTag(input.analysisId), { expire: 0 });
+  // Przy wyścigu (podwójne kliknięcie) zwracamy wersję, która trafiła do bazy pierwsza.
+  return inserted?.data ?? (await findDeepDive(input.analysisId, input.topicIndex, input.promptVersion)) ?? input.data;
+}
+
+export function deepDivesTag(analysisId: string) {
+  return `deep-dives:${analysisId}`;
 }
 
 export const ANALYSES_LIST_TAG = "analyses:list";
