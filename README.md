@@ -7,7 +7,8 @@ AI-powered job ad analyzer: wklejasz link do ogłoszenia, a dostajesz podstronę
 ```bash
 cp .env.example .env.local   # uzupełnij zmienne
 npm install
-npm run db:migrate           # wymaga DATABASE_URL
+# Migracje: na Vercelu uruchamiają się same przy buildzie produkcyjnym.
+npm run db:migrate           # lokalnie, wymaga DATABASE_URL
 npm run dev
 ```
 
@@ -16,6 +17,7 @@ Sprawdzenie przed PR: `npx tsc --noEmit && npm test && npm run lint && npm run b
 ## Dokumentacja
 - [Case study #1: rdzeń analizatora](docs/case-study-01-core.md): architektura, bezpieczeństwo, cache, rate limiting i jak to odtworzyć samemu.
 - [Case study #2: wymienny dostawca LLM (DeepSeek + Anthropic)](docs/case-study-02-llm-provider.md)
+- [Case study #3: migracje bazy bez terminala](docs/case-study-03-migrations.md)
 
 ## Licencja
 AGPL-3.0
