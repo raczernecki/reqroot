@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { AuthLink, AuthShell, authErrorMessage, buttonCls, Field, Notice } from "@/components/auth/auth-form";
 
 export default function Page() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -17,7 +19,7 @@ export default function Page() {
     if (password !== f.get("password2")) return setError("Hasła się różnią.");
     setLoading(true);
     setError(null);
-    const { error } = await authClient.signUp.email({
+    const { data, error } = await authClient.signUp.email({
       email,
       password,
       // Better Auth wymaga pola name. Nie pytamy o nie w formularzu (mniej tarcia), bierzemy część przed @.
@@ -27,6 +29,13 @@ export default function Page() {
     });
     setLoading(false);
     if (error) return setError(authErrorMessage(error));
+    // Token sesji w odpowiedzi = konto aktywne od razu (REQUIRE_EMAIL_VERIFICATION wyłączone), więc jesteśmy zalogowani.
+    // Bez tokenu = trzeba kliknąć link z maila. Klient nie musi znać konfiguracji serwera: odpowiedź mówi wszystko.
+    if (data?.token) {
+      router.replace("/");
+      router.refresh();
+      return;
+    }
     setSentTo(email);
   }
 
