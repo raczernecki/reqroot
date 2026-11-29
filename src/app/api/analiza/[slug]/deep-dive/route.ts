@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { DEEP_DIVE_VERSION, generateDeepDive } from "@/lib/analyze";
-import { findDeepDive, getAnalysisBySlug, saveDeepDive } from "@/lib/analysis-repo";
-import { checkRateLimit, clientIp } from "@/lib/rate-limit";
+import { findDeepDive, getOwnedAnalysis, saveDeepDive } from "@/lib/analysis-repo";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { apiUser, unauthorized } from "@/lib/session";
 import { toPublicError, type Stage } from "@/lib/errors";
 import { getLLM } from "@/lib/llm";
 
@@ -12,7 +13,11 @@ export const maxDuration = 300;
 const Body = z.object({ topicIndex: z.number().int().min(0).max(20) });
 
 export async function POST(req: Request, ctx: RouteContext<"/api/analiza/[slug]/deep-dive">) {
-  const rl = await checkRateLimit(clientIp(req), "deep-dive");
+  // Defense in depth: proxy już odrzuca anonimów, ale route sprawdza sam (potrzebuje też userId).
+  const user = await apiUser(req);
+  if (!user) return unauthorized();
+  // Limit per użytkownik, nie per IP: IP bywa wspólne (biuro, NAT) i łatwo je zmienić.
+  const rl = await checkRateLimit(user.id, "deep-dive");
   if (!rl.ok) return NextResponse.json({ error: rl.reason, code: "rate_limit" }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } });
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
@@ -22,7 +27,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/analiza/[slug]/
 
   let stage: Stage = "db-read";
   try {
-    const row = await getAnalysisBySlug(slug);
+    const row = await getOwnedAnalysis(user.id, slug);
     if (!row || !row.data.studyPlan[topicIndex]) return NextResponse.json({ error: "Nie znaleziono tematu", code: "not_found" }, { status: 404 });
 
     // Cache: istniejące pogłębienie zwracamy bez wywołania modelu.

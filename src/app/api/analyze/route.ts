@@ -3,8 +3,9 @@ import { z } from "zod";
 import { fetchJob, FetchJobError } from "@/lib/fetch-job";
 import { analyzeJob, analysisModelId } from "@/lib/analyze";
 import { cacheKey, makeSlug, normalizeUrl } from "@/lib/cache-key";
-import { checkRateLimit, clientIp } from "@/lib/rate-limit";
-import { findByCacheKey, saveAnalysis } from "@/lib/analysis-repo";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { apiUser, unauthorized } from "@/lib/session";
+import { findByCacheKey, linkAnalysisToUser, saveAnalysis } from "@/lib/analysis-repo";
 import { toPublicError, type Stage } from "@/lib/errors";
 
 export const maxDuration = 120; // generowanie trwa dziesiątki sekund
@@ -15,8 +16,11 @@ const Body = z.union([
 ]);
 
 export async function POST(req: Request) {
-  // 1. Rate limit PRZED jakąkolwiek pracą: walidacja, fetch i model kosztują.
-  const rl = await checkRateLimit(clientIp(req));
+  // Defense in depth: proxy już odrzuca anonimów, ale route sprawdza sam (potrzebuje też userId).
+  const user = await apiUser(req);
+  if (!user) return unauthorized();
+  // Limit per użytkownik, nie per IP: IP bywa wspólne (biuro, NAT) i łatwo je zmienić.
+  const rl = await checkRateLimit(user.id);
   if (!rl.ok) {
     return NextResponse.json({ error: rl.reason }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } });
   }
@@ -43,13 +47,18 @@ export async function POST(req: Request) {
     const key = cacheKey(model, job.text);
     stage = "db-read";
     const hit = await findByCacheKey(key);
-    if (hit) return NextResponse.json({ slug: hit.slug, cached: true });
+    if (hit) {
+      // Trafienie w cache: wynik LLM jest wspólny, ale na listę trafia dopiero po dopisaniu własności.
+      stage = "db-write";
+      await linkAnalysisToUser(user.id, hit.id);
+      return NextResponse.json({ slug: hit.slug, cached: true });
+    }
 
     // 4. Model + zapis.
     stage = "llm";
     const analysis = await analyzeJob(job.title, job.text);
     stage = "db-write";
-    const slug = await saveAnalysis({
+    const saved = await saveAnalysis({
       slug: makeSlug(analysis.title, key),
       cacheKey: key,
       sourceUrl: url,
@@ -59,7 +68,8 @@ export async function POST(req: Request) {
       companyUrl: job.companyUrl,
       data: analysis,
     });
-    return NextResponse.json({ slug, cached: false });
+    await linkAnalysisToUser(user.id, saved.id);
+    return NextResponse.json({ slug: saved.slug, cached: false });
   } catch (err) {
     if (err instanceof FetchJobError) return NextResponse.json({ error: err.message, fallback: "paste" }, { status: 422 });
     const pub = toPublicError(err, stage);

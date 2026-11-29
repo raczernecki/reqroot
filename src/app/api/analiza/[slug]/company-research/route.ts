@@ -1,20 +1,25 @@
 import { NextResponse } from "next/server";
-import { findCompanyResearch, getAnalysisBySlug, saveCompanyResearch } from "@/lib/analysis-repo";
+import { findCompanyResearch, getOwnedAnalysis, saveCompanyResearch } from "@/lib/analysis-repo";
 import { COMPANY_RESEARCH_VERSION, ResearchInputError, researchCompany } from "@/lib/company-research";
-import { checkRateLimit, clientIp } from "@/lib/rate-limit";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { apiUser, unauthorized } from "@/lib/session";
 import { toPublicError, type Stage } from "@/lib/errors";
 
 // Wyszukiwanie + strukturyzacja: zwykle 30-90 s, ale dajemy zapas.
 export const maxDuration = 300;
 
 export async function POST(req: Request, ctx: RouteContext<"/api/analiza/[slug]/company-research">) {
-  const rl = await checkRateLimit(clientIp(req), "company-research");
+  // Defense in depth: proxy już odrzuca anonimów, ale route sprawdza sam (potrzebuje też userId).
+  const user = await apiUser(req);
+  if (!user) return unauthorized();
+  // Limit per użytkownik, nie per IP: IP bywa wspólne (biuro, NAT) i łatwo je zmienić.
+  const rl = await checkRateLimit(user.id, "company-research");
   if (!rl.ok) return NextResponse.json({ error: rl.reason, code: "rate_limit" }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } });
   const { slug } = await ctx.params;
 
   let stage: Stage = "db-read";
   try {
-    const row = await getAnalysisBySlug(slug);
+    const row = await getOwnedAnalysis(user.id, slug);
     if (!row) return NextResponse.json({ error: "Nie znaleziono analizy", code: "not_found" }, { status: 404 });
     const existing = await findCompanyResearch(row.id, COMPANY_RESEARCH_VERSION);
     if (existing) return NextResponse.json({ research: existing.data, researchedAt: existing.createdAt, cached: true });

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { findQuestionBank, getAnalysisBySlug, saveAttempt } from "@/lib/analysis-repo";
+import { findQuestionBank, getOwnedAnalysis, saveAttempt } from "@/lib/analysis-repo";
 import { QUESTION_BANK_VERSION, gradeAnswer } from "@/lib/training";
-import { checkRateLimit, clientIp } from "@/lib/rate-limit";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { apiUser, unauthorized } from "@/lib/session";
 import { toPublicError, type Stage } from "@/lib/errors";
 import { getLLM } from "@/lib/llm";
 
@@ -16,7 +17,11 @@ const Body = z.object({
 });
 
 export async function POST(req: Request, ctx: RouteContext<"/api/analiza/[slug]/grade">) {
-  const rl = await checkRateLimit(clientIp(req), "grade");
+  // Defense in depth: proxy już odrzuca anonimów, ale route sprawdza sam (potrzebuje też userId).
+  const user = await apiUser(req);
+  if (!user) return unauthorized();
+  // Limit per użytkownik, nie per IP: IP bywa wspólne (biuro, NAT) i łatwo je zmienić.
+  const rl = await checkRateLimit(user.id, "grade");
   if (!rl.ok) return NextResponse.json({ error: rl.reason, code: "rate_limit" }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } });
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
@@ -26,7 +31,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/analiza/[slug]/
 
   let stage: Stage = "db-read";
   try {
-    const row = await getAnalysisBySlug(slug);
+    const row = await getOwnedAnalysis(user.id, slug);
     if (!row) return NextResponse.json({ error: "Nie znaleziono analizy", code: "not_found" }, { status: 404 });
 
     const [kind, idxStr] = ref.split(":");
@@ -51,7 +56,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/analiza/[slug]/
       userAnswer: answer,
     });
     stage = "db-write";
-    await saveAttempt({ analysisId: row.id, questionRef: ref, topic: q.topic, userAnswer: answer, grade, model: getLLM().id });
+    await saveAttempt({ userId: user.id, analysisId: row.id, questionRef: ref, topic: q.topic, userAnswer: answer, grade, model: getLLM().id });
     return NextResponse.json({ grade });
   } catch (err) {
     const pub = toPublicError(err, stage);

@@ -1,4 +1,7 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import { getSession } from "@/lib/session";
+import { SignOutButton } from "./sign-out-button";
 import { ThemeToggle } from "./theme-toggle";
 
 const navCls =
@@ -14,11 +17,26 @@ export function SiteHeader() {
           Reqroot
         </Link>
         <nav className="flex items-center gap-6">
-          <Link href="/" className={navCls}>Nowa analiza<span className={underline} /></Link>
-          <Link href="/analizy" className={navCls}>Twoje analizy<span className={underline} /></Link>
+          {/* Nawigacja zależy od sesji (cookie), więc jest dynamiczna; reszta nagłówka prerenderuje się statycznie. */}
+          <Suspense>
+            <UserNav />
+          </Suspense>
           <ThemeToggle />
         </nav>
       </div>
     </header>
+  );
+}
+
+async function UserNav() {
+  const session = await getSession();
+  if (!session) return null;
+  return (
+    <>
+      <Link href="/" className={navCls}>Nowa analiza<span className={underline} /></Link>
+      <Link href="/analizy" className={navCls}>Twoje analizy<span className={underline} /></Link>
+      <span className="hidden text-xs text-muted-foreground md:inline" title={session.user.email}>{session.user.email}</span>
+      <SignOutButton className={navCls} />
+    </>
   );
 }
