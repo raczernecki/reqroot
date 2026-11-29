@@ -1,4 +1,5 @@
-import type { Analysis, DeepDive } from "@/lib/schema";
+import type { Analysis, CompanyResearch, DeepDive } from "@/lib/schema";
+import { CompanyResearchPanel } from "./company-research-panel";
 import { DeepDivePanel } from "./deep-dive-panel";
 import { Markdown } from "./markdown";
 
@@ -21,11 +22,13 @@ export function AnalysisView({
   slug,
   companyUrl,
   deepDives,
+  research,
 }: {
   a: Analysis;
   slug: string;
   companyUrl: string | null;
   deepDives: Map<number, DeepDive>;
+  research: { data: CompanyResearch; createdAt: Date } | null;
 }) {
   const sections: Section[] = [
     { id: "firma", label: "O firmie" },
@@ -64,18 +67,17 @@ export function AnalysisView({
         </a>
       </header>
 
-      {(a.companyInfo.aboutFromAd || a.companyInfo.questionsToAsk.length > 0) && (
-        <section id="firma" className="scroll-mt-16">
-          <h3 className="text-xl font-semibold">O firmie</h3>
-          {a.companyInfo.aboutFromAd && <Markdown>{a.companyInfo.aboutFromAd}</Markdown>}
-          {a.companyInfo.questionsToAsk.length > 0 && (
-            <>
-              <p className="mt-2 font-medium">Pytania, które możesz zadać firmie:</p>
-              <ul className="list-disc pl-5">{a.companyInfo.questionsToAsk.map((q) => <li key={q}>{q}</li>)}</ul>
-            </>
-          )}
-        </section>
-      )}
+      <section id="firma" className="scroll-mt-16">
+        <h3 className="text-xl font-semibold">O firmie</h3>
+        {a.companyInfo.aboutFromAd && <Markdown>{a.companyInfo.aboutFromAd}</Markdown>}
+        {a.companyInfo.questionsToAsk.length > 0 && (
+          <>
+            <p className="mt-2 font-medium">Pytania, które możesz zadać firmie:</p>
+            <ul className="list-disc pl-5">{a.companyInfo.questionsToAsk.map((q) => <li key={q}>{q}</li>)}</ul>
+          </>
+        )}
+        {a.company && <CompanyResearchPanel slug={slug} initial={research ? { research: research.data, researchedAt: new Date(research.createdAt).toISOString() } : null} />}
+      </section>
 
       <section id="widelki" className="scroll-mt-16">
         <h3 className="text-xl font-semibold">Widełki {a.salary.source === "estimate" && <span className="text-sm text-amber-600">(szacunek AI, pewność: {a.salary.confidence})</span>}</h3>

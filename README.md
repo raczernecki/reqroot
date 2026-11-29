@@ -21,6 +21,7 @@ Sprawdzenie przed PR: `npx tsc --noEmit && npm test && npm run lint && npm run b
 - [Case study #4: bogatsze treści, pogłębienie na żądanie, historia](docs/case-study-04-deep-dive.md)
 - [Case study #5: czytelność analizy](docs/case-study-05-readability.md)
 - [Case study #6: trening, quiz z oceną AI i fiszki](docs/case-study-06-training.md)
+- [Case study #7: research firmy ze źródłami](docs/case-study-07-company-research.md)
 
 ## Licencja
 AGPL-3.0

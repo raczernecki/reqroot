@@ -1,5 +1,5 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { DeepDive, Grade, QuestionBank } from "@/lib/schema";
+import type { CompanyResearch, DeepDive, Grade, QuestionBank } from "@/lib/schema";
 
 export const analyses = pgTable(
   "analyses",
@@ -78,4 +78,18 @@ export const answerAttempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("answer_attempts_analysis_idx").on(t.analysisId, t.createdAt)],
+);
+
+// Research firmy ze źródłami z wyszukiwarki, generowany na żądanie ("Zbadaj firmę").
+export const companyResearch = pgTable(
+  "company_research",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    analysisId: uuid("analysis_id").notNull().references(() => analyses.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    data: jsonb("data").$type<CompanyResearch>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("company_research_analysis_version_uq").on(t.analysisId, t.promptVersion)],
 );
