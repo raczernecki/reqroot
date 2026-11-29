@@ -1,9 +1,9 @@
 import { and, desc, eq } from "drizzle-orm";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { db, schema } from "@/db";
-import { upcastAnalysis, type Analysis, type DeepDive, type Grade, type QuestionBank } from "./schema";
+import { upcastAnalysis, type Analysis, type CompanyResearch, type DeepDive, type Grade, type QuestionBank } from "./schema";
 
-const { analyses, deepDives, questionBanks, answerAttempts } = schema;
+const { analyses, deepDives, questionBanks, answerAttempts, companyResearch } = schema;
 
 export async function findByCacheKey(key: string) {
   const [row] = await db().select({ slug: analyses.slug }).from(analyses).where(eq(analyses.cacheKey, key)).limit(1);
@@ -152,4 +152,37 @@ export async function latestScores(analysisId: string): Promise<Record<string, n
     .orderBy(answerAttempts.createdAt);
   // Późniejsze nadpisują wcześniejsze, więc zostaje ostatni wynik.
   return Object.fromEntries(rows.map((r) => [r.ref, r.score]));
+}
+
+// --- Research firmy ----------------------------------------------------------
+
+export async function findCompanyResearch(analysisId: string, promptVersion: string) {
+  const [row] = await db()
+    .select({ data: companyResearch.data, createdAt: companyResearch.createdAt })
+    .from(companyResearch)
+    .where(and(eq(companyResearch.analysisId, analysisId), eq(companyResearch.promptVersion, promptVersion)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Wersja cache'owana do renderu strony; zapis unieważnia tag. */
+export async function getCompanyResearch(analysisId: string, promptVersion: string) {
+  "use cache";
+  cacheLife("max");
+  cacheTag(companyResearchTag(analysisId));
+  return findCompanyResearch(analysisId, promptVersion);
+}
+
+export function companyResearchTag(analysisId: string) {
+  return `company-research:${analysisId}`;
+}
+
+export async function saveCompanyResearch(input: { analysisId: string; model: string; promptVersion: string; data: CompanyResearch }) {
+  const [inserted] = await db()
+    .insert(companyResearch)
+    .values(input)
+    .onConflictDoNothing()
+    .returning({ data: companyResearch.data, createdAt: companyResearch.createdAt });
+  revalidateTag(companyResearchTag(input.analysisId), { expire: 0 });
+  return inserted ?? (await findCompanyResearch(input.analysisId, input.promptVersion));
 }

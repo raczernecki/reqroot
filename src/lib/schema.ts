@@ -168,3 +168,30 @@ export const GradeSchema = z.object({
   tip: z.string().describe("Jedna konkretna rada na rozmowę"),
 });
 export type Grade = z.infer<typeof GradeSchema>;
+
+export const RESEARCH_CATEGORIES = ["profile", "product", "tech", "culture", "news", "reviews"] as const;
+
+/** Wynik strukturyzacji (2. wywołanie). `sources` to NUMERY z listy źródeł z wyszukiwania, nie URL-e. */
+export const CompanyResearchDraftSchema = z.object({
+  identifiedCompany: z.string().describe("Pełna nazwa firmy, którą faktycznie znaleziono w źródłach"),
+  confidence: z.enum(["high", "medium", "low"]).describe("Pewność, że źródła dotyczą TEJ firmy z ogłoszenia (a nie firmy o podobnej nazwie)"),
+  summary: z.string().describe("3-5 zdań: kim jest firma, co robi, na jakim etapie jest. Markdown, bez numerów źródeł"),
+  facts: z
+    .array(
+      z.object({
+        category: z.enum(RESEARCH_CATEGORIES),
+        text: z.string().describe("Jeden konkretny fakt, 1-2 zdania"),
+        sources: z.array(z.number().int()).describe("Numery źródeł [n], które potwierdzają fakt; min. 1"),
+      }),
+    )
+    .describe("8-15 faktów, każdy z co najmniej jednym źródłem"),
+  interviewAngles: z.array(z.string()).describe("3-5 sposobów, jak wykorzystać tę wiedzę na rozmowie (o co zapytać, co podkreślić)"),
+  caveats: z.array(z.string()).describe("Czego nie udało się ustalić lub co jest niepewne/sprzeczne; pusta lista jeśli brak"),
+});
+export type CompanyResearchDraft = z.infer<typeof CompanyResearchDraftSchema>;
+
+/** To, co zapisujemy w bazie i pokazujemy: fakty z rozwiązanymi źródłami. */
+export type CompanyResearch = Omit<CompanyResearchDraft, "facts"> & {
+  facts: { category: (typeof RESEARCH_CATEGORIES)[number]; text: string; sources: number[] }[];
+  sources: { url: string; title: string }[];
+};

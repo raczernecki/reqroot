@@ -4,7 +4,7 @@ import { LLMOutputError } from "./llm/types";
 /** Brak/niepoprawna konfiguracja (zmienne środowiskowe). Nazwy zmiennych nie są sekretem. */
 export class ConfigError extends Error {}
 
-export type Stage = "fetch" | "config" | "db-read" | "llm" | "db-write";
+export type Stage = "fetch" | "config" | "db-read" | "search" | "llm" | "db-write";
 
 export type PublicError = { code: string; error: string; status: number };
 

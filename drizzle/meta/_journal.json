@@ -22,6 +22,13 @@
       "when": 1795987776716,
       "tag": "0002_training",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795988172582,
+      "tag": "0003_company_research",
+      "breakpoints": true
     }
   ]
 }
