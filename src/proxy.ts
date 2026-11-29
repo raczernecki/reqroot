@@ -12,14 +12,26 @@ export function proxy(req: NextRequest) {
   const header = req.headers.get("authorization") ?? "";
   const [scheme, encoded] = header.split(" ");
   if (scheme === "Basic" && encoded) {
-    const decoded = atob(encoded);
-    const pass = decoded.slice(decoded.indexOf(":") + 1);
-    if (timingSafeEqual(pass, password)) return NextResponse.next();
+    const decoded = decodeBasic(encoded);
+    // Login jest ignorowany: liczy się tylko hasło (wszystko po pierwszym ":").
+    const pass = decoded?.slice(decoded.indexOf(":") + 1);
+    if (pass !== undefined && timingSafeEqual(pass, password)) return NextResponse.next();
   }
   return new NextResponse("Wymagane logowanie", {
     status: 401,
     headers: { "WWW-Authenticate": 'Basic realm="Reqroot"' },
   });
+}
+
+// atob zwraca "binary string" (1 znak = 1 bajt), a przeglądarki kodują dane jako UTF-8.
+// Bez TextDecoder hasło z polskimi znakami nigdy by nie pasowało.
+// Śmieci w nagłówku (niepoprawne base64) = brak autoryzacji, nie 500.
+function decodeBasic(encoded: string): string | undefined {
+  try {
+    return new TextDecoder().decode(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)));
+  } catch {
+    return undefined;
+  }
 }
 
 // Porównanie w stałym czasie, żeby nie zdradzać długości wspólnego prefiksu (timing attack).

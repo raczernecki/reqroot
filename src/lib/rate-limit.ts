@@ -9,12 +9,16 @@ let limiter: Ratelimit | null | undefined;
 
 function getLimiter(): Ratelimit | null {
   if (limiter !== undefined) return limiter;
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+  // Integracja Upstash w Vercel Marketplace ustawia KV_REST_API_*, a konsola Upstash daje UPSTASH_REDIS_REST_*.
+  // Akceptujemy oba zestawy nazw.
+  const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+  if (!url || !token) {
     limiter = null;
     return limiter;
   }
   limiter = new Ratelimit({
-    redis: Redis.fromEnv(),
+    redis: new Redis({ url, token }),
     limiter: Ratelimit.slidingWindow(LIMIT, "1 h"),
     prefix: "reqroot:analyze",
     analytics: false,
@@ -29,7 +33,7 @@ export async function checkRateLimit(identifier: string): Promise<RateLimitResul
   if (!l) {
     // Fail closed na produkcji: brak limitera = brak ochrony portfela.
     if (process.env.NODE_ENV === "production") {
-      return { ok: false, retryAfterSec: 60, reason: "Rate limiter nie jest skonfigurowany" };
+      return { ok: false, retryAfterSec: 60, reason: "Rate limiter nie jest skonfigurowany (brak UPSTASH_REDIS_REST_URL/TOKEN lub KV_REST_API_URL/TOKEN)" };
     }
     return { ok: true };
   }

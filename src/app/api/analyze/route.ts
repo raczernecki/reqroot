@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { fetchJob, FetchJobError } from "@/lib/fetch-job";
-import { analyzeJob, MODEL } from "@/lib/analyze";
+import { analyzeJob, analysisModelId } from "@/lib/analyze";
 import { cacheKey, makeSlug, normalizeUrl } from "@/lib/cache-key";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { findByCacheKey, saveAnalysis } from "@/lib/analysis-repo";
@@ -34,7 +34,9 @@ export async function POST(req: Request) {
 
     // 3. Cache: kluczem jest TREŚĆ, nie URL. Ten sam URL z nową treścią = nowa analiza,
     //    ta sama treść pod innym URL-em (np. repost) = trafienie w cache.
-    const key = cacheKey(MODEL, job.text);
+    // Model ("dostawca:model") jest częścią klucza: zmiana dostawcy nie zwróci starej analizy.
+    const model = analysisModelId();
+    const key = cacheKey(model, job.text);
     const hit = await findByCacheKey(key);
     if (hit) return NextResponse.json({ slug: hit.slug, cached: true });
 
@@ -46,7 +48,7 @@ export async function POST(req: Request) {
       sourceUrl: url,
       normalizedUrl: url ? normalizeUrl(url) : null,
       extractionSource: job.source,
-      model: MODEL,
+      model,
       data: analysis,
     });
     return NextResponse.json({ slug, cached: false });
