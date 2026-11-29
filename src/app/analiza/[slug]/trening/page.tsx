@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { findQuestionBank, getAnalysisBySlug, latestScores } from "@/lib/analysis-repo";
+import { findQuestionBank, getOwnedAnalysis, latestScores } from "@/lib/analysis-repo";
+import { requireUser } from "@/lib/session";
 import { QUESTION_BANK_VERSION } from "@/lib/training";
 import { TrainingClient } from "@/components/training-client";
 
@@ -18,10 +19,10 @@ export default function Page({ params }: PageProps<"/analiza/[slug]/trening">) {
 
 async function Content({ params }: { params: Promise<{ slug: string }> }) {
   await connection(); // bank i wyniki zmieniają się w trakcie treningu: zawsze świeże dane
-  const { slug } = await params;
-  const row = await getAnalysisBySlug(slug);
+  const [{ slug }, user] = await Promise.all([params, requireUser()]);
+  const row = await getOwnedAnalysis(user.id, slug);
   if (!row) notFound();
-  const [bank, scores] = await Promise.all([findQuestionBank(row.id, QUESTION_BANK_VERSION), latestScores(row.id)]);
+  const [bank, scores] = await Promise.all([findQuestionBank(row.id, QUESTION_BANK_VERSION), latestScores(user.id, row.id)]);
   return (
     <>
       <nav className="flex gap-4 text-sm">

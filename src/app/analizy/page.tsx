@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { listAnalyses } from "@/lib/analysis-repo";
+import { requireUser } from "@/lib/session";
 
 export default function Page() {
   return (
@@ -18,7 +19,8 @@ async function List() {
   // Lista zależy od danych w bazie, więc nie prerenderujemy jej w buildzie (tam nie ma jeszcze bazy
   // ani nowych analiz). connection() przenosi render na czas żądania, a dane i tak idą z "use cache".
   await connection();
-  const rows = await listAnalyses();
+  const user = await requireUser();
+  const rows = await listAnalyses(user.id);
   if (rows.length === 0) return <p className="opacity-70">Nie ma jeszcze żadnych analiz.</p>;
   return (
     <ul className="divide-y">

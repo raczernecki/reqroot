@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { CompanyResearch, DeepDive, Grade, QuestionBank } from "@/lib/schema";
 
 export const analyses = pgTable(
@@ -22,7 +22,8 @@ export const analyses = pgTable(
     // Strona firmy z JSON-LD ogłoszenia (nullable: dodane w v3, starsze wiersze jej nie mają).
     companyUrl: text("company_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    // TODO (multiuser): userId uuid references users(id).
+    // Brak userId celowo: analiza to wspólny cache wyniku LLM dla danej treści ogłoszenia.
+    // Własność trzyma tabela user_analyses (zob. docs/case-study-10-isolation.md).
   },
   (t) => [index("analyses_normalized_url_idx").on(t.normalizedUrl)],
 );
@@ -63,12 +64,14 @@ export const questionBanks = pgTable(
 );
 
 // Historia odpowiedzi i ocen: zalążek "pamięci umiejętności" (słabe tematy, postęp w czasie).
-// TODO (multiuser): userId.
+// Odpowiedzi są prywatne (w przeciwieństwie do wspólnego banku pytań), więc mają userId.
 export const answerAttempts = pgTable(
   "answer_attempts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     analysisId: uuid("analysis_id").notNull().references(() => analyses.id, { onDelete: "cascade" }),
+    // Nullable tylko dla wierszy sprzed kont; migracja przypisuje je adminowi (ADMIN_EMAIL).
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
     questionRef: text("question_ref").notNull(), // np. "bank:12", "analysis:3"
     topic: text("topic"),
     userAnswer: text("user_answer").notNull(),
@@ -77,7 +80,10 @@ export const answerAttempts = pgTable(
     model: text("model").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("answer_attempts_analysis_idx").on(t.analysisId, t.createdAt)],
+  (t) => [
+    index("answer_attempts_analysis_idx").on(t.analysisId, t.createdAt),
+    index("answer_attempts_user_analysis_idx").on(t.userId, t.analysisId),
+  ],
 );
 
 // Research firmy ze źródłami z wyszukiwarki, generowany na żądanie ("Zbadaj firmę").
@@ -160,4 +166,21 @@ export const verifications = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("verifications_identifier_idx").on(t.identifier)],
+);
+
+// Własność analiz: kto ma daną analizę na swojej liście. Wiele-do-wielu, bo dwie osoby mogą
+// wkleić to samo ogłoszenie: wynik LLM liczymy raz (cache po treści), a każdy dostaje swój wiersz tutaj.
+export const userAnalyses = pgTable(
+  "user_analyses",
+  {
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    analysisId: uuid("analysis_id").notNull().references(() => analyses.id, { onDelete: "cascade" }),
+    // Kiedy TEN użytkownik dodał analizę (lista historii sortuje po tym, nie po dacie wyniku z cache).
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Klucz złożony = brak duplikatów i od razu indeks pod sprawdzenie dostępu (user_id, analysis_id).
+    primaryKey({ columns: [t.userId, t.analysisId] }),
+    index("user_analyses_user_created_idx").on(t.userId, t.createdAt),
+  ],
 );

@@ -26,3 +26,8 @@ export async function apiUser(req: Request) {
   const s = await auth().api.getSession({ headers: req.headers });
   return s?.user ?? null;
 }
+
+/** Wspólna odpowiedź 401 dla API (ten sam kształt co w proxy.ts). */
+export function unauthorized() {
+  return Response.json({ error: "Zaloguj się", code: "unauthorized" }, { status: 401 });
+}

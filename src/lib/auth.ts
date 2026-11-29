@@ -37,6 +37,11 @@ function sendInBackground(to: string, mail: { subject: string; text: string; htm
   });
 }
 
+function isAdminEmail(email: string) {
+  const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return !!admin && email.trim().toLowerCase() === admin;
+}
+
 // Leniwa inicjalizacja jak w db(): `next build` importuje moduły bez sekretów.
 let _auth: ReturnType<typeof create> | null = null;
 
@@ -69,6 +74,15 @@ function create() {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => sendInBackground(user.email, verificationEmail(url), "verify"),
+      // Analizy sprzed kont trafiają do admina dopiero po POTWIERDZENIU emaila.
+      // Gdyby przypisywać je przy samej rejestracji, ktoś mógłby założyć konto na adres admina
+      // (bez dostępu do jego skrzynki) i przejąć dane. Weryfikacja = dowód posiadania adresu.
+      afterEmailVerification: async (user) => {
+        if (!isAdminEmail(user.email)) return;
+        // Import dynamiczny: auth.ts ładuje też proxy, a repozytorium analiz (z "use cache") jest mu niepotrzebne.
+        const { claimOrphans } = await import("./analysis-repo");
+        await claimOrphans(user.id);
+      },
     },
     session: {
       expiresIn: 60 * 60 * 24 * 30, // 30 dni
