@@ -1,9 +1,9 @@
 import { and, desc, eq } from "drizzle-orm";
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { db, schema } from "@/db";
-import { upcastAnalysis, type Analysis, type DeepDive } from "./schema";
+import { upcastAnalysis, type Analysis, type DeepDive, type Grade, type QuestionBank } from "./schema";
 
-const { analyses, deepDives } = schema;
+const { analyses, deepDives, questionBanks, answerAttempts } = schema;
 
 export async function findByCacheKey(key: string) {
   const [row] = await db().select({ slug: analyses.slug }).from(analyses).where(eq(analyses.cacheKey, key)).limit(1);
@@ -114,4 +114,42 @@ export async function listAnalyses(limit = 100) {
     .from(analyses)
     .orderBy(desc(analyses.createdAt))
     .limit(limit);
+}
+
+// --- Bank pytań i próby odpowiedzi ---------------------------------------
+
+export async function findQuestionBank(analysisId: string, promptVersion: string): Promise<QuestionBank | null> {
+  const [row] = await db()
+    .select({ data: questionBanks.data })
+    .from(questionBanks)
+    .where(and(eq(questionBanks.analysisId, analysisId), eq(questionBanks.promptVersion, promptVersion)))
+    .limit(1);
+  return row?.data ?? null;
+}
+
+export async function saveQuestionBank(input: { analysisId: string; model: string; promptVersion: string; data: QuestionBank }) {
+  const [inserted] = await db().insert(questionBanks).values(input).onConflictDoNothing().returning({ data: questionBanks.data });
+  return inserted?.data ?? (await findQuestionBank(input.analysisId, input.promptVersion)) ?? input.data;
+}
+
+export async function saveAttempt(input: {
+  analysisId: string;
+  questionRef: string;
+  topic: string | null;
+  userAnswer: string;
+  grade: Grade;
+  model: string;
+}) {
+  await db().insert(answerAttempts).values({ ...input, score: Math.round(input.grade.score) });
+}
+
+/** Ostatnie wyniki per pytanie: do pokazania postępu w treningu. */
+export async function latestScores(analysisId: string): Promise<Record<string, number>> {
+  const rows = await db()
+    .select({ ref: answerAttempts.questionRef, score: answerAttempts.score })
+    .from(answerAttempts)
+    .where(eq(answerAttempts.analysisId, analysisId))
+    .orderBy(answerAttempts.createdAt);
+  // Późniejsze nadpisują wcześniejsze, więc zostaje ostatni wynik.
+  return Object.fromEntries(rows.map((r) => [r.ref, r.score]));
 }

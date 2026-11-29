@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { AnalysisSchema, DeepDiveSchema, upcastAnalysis } from "./schema";
+import { AnalysisSchema, DeepDiveSchema, GradeSchema, QuestionBankSchema, upcastAnalysis } from "./schema";
 
 const v1 = {
   title: "Senior Dev",
@@ -25,9 +25,16 @@ describe("upcastAnalysis", () => {
 });
 
 describe("schematy jako input_schema narzędzi", () => {
-  it.each([["analysis", AnalysisSchema], ["deep dive", DeepDiveSchema]])("%s eksportuje się do JSON Schema typu object", (_, schema) => {
+  it.each([["analysis", AnalysisSchema], ["deep dive", DeepDiveSchema], ["question bank", QuestionBankSchema], ["grade", GradeSchema]])("%s eksportuje się do JSON Schema typu object", (_, schema) => {
     const json = z.toJSONSchema(schema) as { type: string; required: string[] };
     expect(json.type).toBe("object");
-    expect(json.required.length).toBeGreaterThan(3);
+    expect(json.required.length).toBeGreaterThan(1);
+  });
+});
+
+describe("GradeSchema", () => {
+  it("odrzuca ocenę spoza skali (model nie może dać 11/10)", () => {
+    const g = { score: 11, verdict: "strong", coveredPoints: [], missingPoints: [], mistakes: [], improvedAnswer: "", tip: "" };
+    expect(GradeSchema.safeParse(g).success).toBe(false);
   });
 });

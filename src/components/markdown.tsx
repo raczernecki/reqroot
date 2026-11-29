@@ -13,7 +13,7 @@ import rehypeHighlight from "rehype-highlight";
  */
 export function Markdown({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <div className={`prose prose-sm max-w-none dark:prose-invert prose-pre:p-0 prose-pre:bg-transparent ${className}`}>
+    <div className={`prose prose-sm max-w-none dark:prose-invert prose-pre:p-0 prose-pre:bg-transparent prose-code:before:content-none prose-code:after:content-none ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
