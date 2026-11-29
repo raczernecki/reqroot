@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { cacheLife, cacheTag } from "next/cache";
+import { desc, eq } from "drizzle-orm";
+import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { db, schema } from "@/db";
 import type { Analysis } from "./schema";
 
@@ -26,7 +26,11 @@ export async function saveAnalysis(input: {
     .values({ ...input, title: input.data.title, company: input.data.company })
     .onConflictDoNothing({ target: analyses.cacheKey })
     .returning({ slug: analyses.slug });
-  if (inserted) return inserted.slug;
+  if (inserted) {
+    // Lista historii jest cache'owana; nowa analiza ma się pojawić od razu (expire: 0, bez stale).
+    revalidateTag(ANALYSES_LIST_TAG, { expire: 0 });
+    return inserted.slug;
+  }
   const existing = await findByCacheKey(input.cacheKey);
   if (!existing) throw new Error("Nie udało się zapisać analizy");
   return existing.slug;
@@ -40,4 +44,29 @@ export async function getAnalysisBySlug(slug: string) {
   cacheTag(`analysis:${slug}`);
   const [row] = await db().select().from(analyses).where(eq(analyses.slug, slug)).limit(1);
   return row ?? null;
+}
+
+export const ANALYSES_LIST_TAG = "analyses:list";
+
+/**
+ * Historia analiz. Na razie jeden użytkownik (admin za Basic Auth).
+ * TODO (multiuser): parametr userId + WHERE user_id = $1 i tag per użytkownik.
+ * Wybieramy tylko kolumny potrzebne na liście, bez ciężkiego JSONB `data`.
+ */
+export async function listAnalyses(limit = 100) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(ANALYSES_LIST_TAG);
+  return db()
+    .select({
+      slug: analyses.slug,
+      title: analyses.title,
+      company: analyses.company,
+      model: analyses.model,
+      sourceUrl: analyses.sourceUrl,
+      createdAt: analyses.createdAt,
+    })
+    .from(analyses)
+    .orderBy(desc(analyses.createdAt))
+    .limit(limit);
 }

@@ -10,7 +10,10 @@ import { getAnalysisBySlug } from "@/lib/analysis-repo";
 export default function Page({ params }: PageProps<"/analiza/[slug]">) {
   return (
     <main className="mx-auto max-w-3xl p-6 space-y-6">
-      <Link href="/" className="text-sm underline">← Nowa analiza</Link>
+      <nav className="flex gap-4 text-sm">
+        <Link href="/" className="underline">← Nowa analiza</Link>
+        <Link href="/analizy" className="underline">Twoje analizy</Link>
+      </nav>
       <Suspense fallback={<p>Wczytuję analizę…</p>}>
         <Content params={params} />
       </Suspense>
