@@ -16,7 +16,9 @@ Zasady:
 - studyPlan: 5-8 tematów od najważniejszego; priority i estimatedHours realistyczne dla poziomu stanowiska.
 - interviewQuestions: 10-12 pytań (techniczne, projektowe, behawioralne), każde z wzorcową odpowiedzią
   na poziomie stanowiska: konkretną, z przykładem, a nie ogólnikiem.
-- officialDocsUrl: tylko oficjalna dokumentacja, której jesteś pewien; w razie wątpliwości null.`;
+- officialDocsUrl: tylko oficjalna dokumentacja, której jesteś pewien; w razie wątpliwości null.
+- Formatowanie: dłuższe pola tekstowe (sampleAnswer, positionSummary, why) pisz w Markdown:
+  akapity, wypunktowania, **pogrubienia** kluczowych pojęć, kod w blokach \`\`\`język.`;
 
 /** Identyfikator modelu, który faktycznie generuje analizę (do cache i zapisu). */
 export function analysisModelId(): string {
@@ -50,7 +52,10 @@ Wymagania:
 - resources: 6-10 materiałów, głównie oficjalna dokumentacja (konkretne podstrony), MDN, roadmap.sh,
   znane repozytoria GitHub. Podawaj wyłącznie URL-e, których istnienia jesteś pewien; linki są weryfikowane
   automatycznie i niepewne zostaną usunięte.
-- selfCheck: 8-12 punktów "Umiem…".`;
+- selfCheck: 8-12 punktów "Umiem…".
+- Formatowanie: pola tekstowe (overview, explanation, sampleAnswer, task, solution) pisz w Markdown:
+  nagłówki ###, wypunktowania, **pogrubienia**, tabele porównawcze gdy pomagają. Każdy kod (także w example
+  i solution) w bloku \`\`\` z nazwą języka, np. \`\`\`ts.`;
 
 export async function generateDeepDive(ctx: { analysis: Analysis; topicIndex: number }): Promise<DeepDive> {
   const topic = ctx.analysis.studyPlan[ctx.topicIndex];

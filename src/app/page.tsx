@@ -35,7 +35,7 @@ export default function Home() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl p-6 space-y-6">
+    <main className="mx-auto w-full max-w-3xl p-6 space-y-6">
       <div className="flex items-baseline justify-between">
         <h1 className="text-3xl font-bold">Reqroot</h1>
         <Link href="/analizy" className="text-sm underline">Twoje analizy</Link>
