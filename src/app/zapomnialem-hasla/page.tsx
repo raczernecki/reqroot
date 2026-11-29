@@ -26,7 +26,10 @@ export default function Page() {
     <AuthShell title="Reset" bold="hasła" footer={<AuthLink href="/logowanie">Wróć do logowania</AuthLink>}>
       {sent ? (
         // Ten sam komunikat dla istniejącego i nieistniejącego konta: brak user enumeration.
-        <Notice kind="info">Jeśli konto z tym adresem istnieje, wysłaliśmy link do ustawienia nowego hasła (ważny godzinę).</Notice>
+        <Notice kind="info">
+          Jeśli konto z tym adresem istnieje, wysłaliśmy link do ustawienia nowego hasła (ważny godzinę).
+          Jeśli mail nie dojdzie w ciągu kilku minut (sprawdź też spam), napisz do administratora.
+        </Notice>
       ) : (
         <form onSubmit={submit} className="space-y-3">
           <Field label="Email" name="email" type="email" autoComplete="email" />

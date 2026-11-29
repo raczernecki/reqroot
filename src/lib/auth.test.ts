@@ -1,3 +1,4 @@
+// Tryb z obowiązkową weryfikacją emaila (REQUIRE_EMAIL_VERIFICATION=true). Tryb domyślny: auth-open.test.ts.
 // Test integracyjny konfiguracji Better Auth na Postgresie w pamięci (PGlite) z prawdziwymi migracjami.
 // Sprawdza to, czego nie da się sprawdzić bez bazy: mapowanie tabel (usePlural, snake_case),
 // weryfikację emaila, reset hasła z unieważnieniem sesji, allowlistę i przejęcie analiz przez admina.
@@ -25,6 +26,7 @@ process.env.BETTER_AUTH_SECRET = "test-secret-0123456789abcdef0123456789";
 process.env.BETTER_AUTH_URL = "http://localhost:3000";
 process.env.ALLOWED_EMAILS = "admin@x.pl, @firma.pl";
 process.env.ADMIN_EMAIL = "admin@x.pl";
+process.env.REQUIRE_EMAIL_VERIFICATION = "true";
 
 const { auth } = await import("./auth");
 const api = () => auth().api;

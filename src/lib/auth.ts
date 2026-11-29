@@ -37,6 +37,11 @@ function sendInBackground(to: string, mail: { subject: string; text: string; htm
   });
 }
 
+/** REQUIRE_EMAIL_VERIFICATION=true włącza obowiązkową aktywację kontem mailem. Domyślnie wyłączona. */
+function requireVerification() {
+  return process.env.REQUIRE_EMAIL_VERIFICATION === "true";
+}
+
 function isAdminEmail(email: string) {
   const admin = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   return !!admin && email.trim().toLowerCase() === admin;
@@ -59,9 +64,10 @@ function create() {
     }),
     emailAndPassword: {
       enabled: true,
-      // Bez potwierdzonego emaila nie ma sesji: chroni przed kontami na cudze adresy
-      // i przed masowym zakładaniem kont do palenia budżetu LLM.
-      requireEmailVerification: true,
+      // Włączone: bez potwierdzonego emaila nie ma sesji (chroni przed kontami na cudze adresy
+      // i masowym zakładaniem kont). Wyłączone (domyślnie, dopóki Resend nie ma zweryfikowanej domeny):
+      // konto jest aktywne od razu, a rejestracja od razu loguje.
+      requireEmailVerification: requireVerification(),
       minPasswordLength: 10,
       maxPasswordLength: 128,
       // Po resecie hasła wylogowujemy wszystkie urządzenia (np. gdy ktoś przejął stare hasło).
@@ -69,11 +75,18 @@ function create() {
       sendResetPassword: async ({ user, url }) => sendInBackground(user.email, resetPasswordEmail(url), "reset"),
     },
     emailVerification: {
+      // Zawsze wołamy callback po rejestracji, a callback sam decyduje, czy wysłać maila (zob. niżej).
       sendOnSignUp: true,
-      // Ponowna próba logowania na niezweryfikowane konto wysyła link jeszcze raz.
-      sendOnSignIn: true,
+      // Ponowna próba logowania na niezweryfikowane konto wysyła link jeszcze raz (tylko w trybie z weryfikacją).
+      sendOnSignIn: requireVerification(),
       autoSignInAfterVerification: true,
-      sendVerificationEmail: async ({ user, url }) => sendInBackground(user.email, verificationEmail(url), "verify"),
+      sendVerificationEmail: async ({ user, url }) => {
+        // Bez obowiązkowej weryfikacji link dostaje tylko admin: jego kliknięcie to jedyna bezpieczna
+        // droga do przejęcia starych analiz (afterEmailVerification niżej). Inni nie dostają maili,
+        // których Resend bez domeny i tak by nie dostarczył.
+        if (!requireVerification() && !isAdminEmail(user.email)) return;
+        sendInBackground(user.email, verificationEmail(url), "verify");
+      },
       // Analizy sprzed kont trafiają do admina dopiero po POTWIERDZENIU emaila.
       // Gdyby przypisywać je przy samej rejestracji, ktoś mógłby założyć konto na adres admina
       // (bez dostępu do jego skrzynki) i przejąć dane. Weryfikacja = dowód posiadania adresu.

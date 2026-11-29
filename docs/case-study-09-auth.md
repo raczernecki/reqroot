@@ -114,3 +114,28 @@ nie obsługuje interaktywnych transakcji (każde zapytanie to osobne żądanie H
   migracje odpalają się tylko w buildzie produkcyjnym, więc preview nie ma jeszcze tabel.
 
 ![Logowanie](podglad-logowanie.png)
+
+## 12. Aktualizacja: aktywacja mailem wyłączona domyślnie (flaga)
+Resend bez zweryfikowanej domeny dostarcza maile tylko na adres właściciela konta Resend. Obowiązkowa aktywacja
+blokowałaby więc każdego innego użytkownika. Dlatego aktywację przełącza zmienna **`REQUIRE_EMAIL_VERIFICATION`**:
+- brak lub `false` (domyślnie): konto jest aktywne od razu, a rejestracja od razu loguje;
+- `true`: zachowanie jak wcześniej, czyli bez kliknięcia linku nie ma logowania.
+
+Formularz rejestracji nie zna tej konfiguracji. Rozpoznaje tryb po odpowiedzi serwera: token sesji oznacza, że
+jesteśmy zalogowani, a brak tokenu, że trzeba sprawdzić skrzynkę. To mniej sprzężenia klient–serwer niż osobna flaga w kliencie.
+
+**Pułapka bezpieczeństwa: przejęcie starych analiz.** Bez weryfikacji każdy może założyć konto na adres admina.
+Gdyby analizy były przypisywane przy rejestracji, przejąłby je ktoś obcy. Dlatego przypisanie dalej następuje wyłącznie
+po kliknięciu linku weryfikacyjnego (hook `afterEmailVerification`). Link w tym trybie wysyłamy **tylko na adres
+z `ADMIN_EMAIL`**, który i tak odbiera maile z Resend. Test `auth-open.test.ts` sprawdza dokładnie ten scenariusz ataku.
+Efekt uboczny: jeśli obcy zajmie adres admina pierwszy, admin nie założy konta (email jest unikalny), ale danych nie dostanie.
+Ochroną przed tym jest `ALLOWED_EMAILS`.
+
+**Ograniczenia tego trybu:**
+- Reset hasła działa tylko dla adresu, do którego Resend dostarcza (właściciel konta). Inni użytkownicy nie dostaną linku,
+  więc formularz mówi „jeśli mail nie dojdzie, napisz do administratora”.
+- Nikt nie potwierdza, że adres należy do rejestrującego. Konto „ktos@firma.pl” może założyć każdy.
+- Konta są tanie, więc limity per użytkownik (analizy na godzinę) można obejść, zakładając kolejne konta.
+  Hamuje to limit 5 rejestracji na godzinę z jednego IP, a skutecznie **`ALLOWED_EMAILS`**. Zalecane, dopóki aktywacja jest wyłączona.
+
+Gdy domena w Resend będzie zweryfikowana: ustaw `EMAIL_FROM` na adres z tej domeny i `REQUIRE_EMAIL_VERIFICATION=true`.
