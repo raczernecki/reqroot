@@ -20,7 +20,7 @@ export default function Home() {
       const res = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error);
+        setError(data.code ? `${data.error} [${data.code}]` : data.error);
         if (data.fallback === "paste") setShowPaste(true);
         return;
       }
