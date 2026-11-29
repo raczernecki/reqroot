@@ -36,7 +36,11 @@ async function assertPublicUrl(raw: string): Promise<URL> {
   }
   if (!["http:", "https:"].includes(url.protocol)) throw new FetchJobError("Dozwolone tylko http(s)");
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addrs = isIP(host) ? [host] : (await lookup(host, { all: true })).map((r) => r.address);
+  const addrs = isIP(host)
+    ? [host]
+    : (await lookup(host, { all: true }).catch(() => {
+        throw new FetchJobError("Nie znaleziono domeny");
+      })).map((r) => r.address);
   if (addrs.length === 0 || addrs.some(isPrivateAddress)) throw new FetchJobError("Adres niedozwolony");
   // Gotcha: DNS rebinding (inna odpowiedź DNS przy właściwym fetchu) nadal
   // jest teoretycznie możliwy. Na serverless Vercela ryzyko jest niskie,
@@ -47,11 +51,18 @@ async function assertPublicUrl(raw: string): Promise<URL> {
 // Redirecty obsługujemy ręcznie, żeby każdy kolejny adres też przeszedł walidację.
 async function safeFetch(raw: string, hops = 3): Promise<string> {
   const url = await assertPublicUrl(raw);
-  const res = await fetch(url, {
-    redirect: "manual",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { "user-agent": "ReqrootBot/0.1 (+job-ad analyzer)", accept: "text/html" },
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { "user-agent": "ReqrootBot/0.1 (+job-ad analyzer)", accept: "text/html" },
+    });
+  } catch (err) {
+    // Timeout, reset połączenia, błąd TLS: to też "nie da się pobrać", a nie błąd serwera.
+    console.warn("[fetch-job]", url.hostname, err);
+    throw new FetchJobError("Nie udało się połączyć ze stroną ogłoszenia, wklej treść ręcznie");
+  }
   if (res.status >= 300 && res.status < 400) {
     const next = res.headers.get("location");
     if (!next || hops === 0) throw new FetchJobError("Zbyt wiele przekierowań");

@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { AnthropicCompatibleLLM } from "./anthropic-compatible";
 import type { StructuredLLM } from "./types";
+import { ConfigError } from "../errors";
 
 export type { StructuredLLM } from "./types";
 export { LLMOutputError } from "./types";
@@ -38,13 +39,13 @@ export function getLLM(): StructuredLLM {
   if (cached) return cached;
   const name = (process.env.LLM_PROVIDER ?? "deepseek") as ProviderName;
   const factory = PROVIDERS[name];
-  if (!factory) throw new Error(`Nieznany LLM_PROVIDER: ${name}. Dostępne: ${Object.keys(PROVIDERS).join(", ")}`);
+  if (!factory) throw new ConfigError(`Nieznany LLM_PROVIDER: ${name}. Dostępne: ${Object.keys(PROVIDERS).join(", ")}`);
   cached = factory();
   return cached;
 }
 
 function required(key: string): string {
   const v = process.env[key];
-  if (!v) throw new Error(`${key} nie jest ustawione`);
+  if (!v) throw new ConfigError(`brak zmiennej ${key}`);
   return v;
 }

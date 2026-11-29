@@ -5,6 +5,7 @@ import { analyzeJob, analysisModelId } from "@/lib/analyze";
 import { cacheKey, makeSlug, normalizeUrl } from "@/lib/cache-key";
 import { checkRateLimit, clientIp } from "@/lib/rate-limit";
 import { findByCacheKey, saveAnalysis } from "@/lib/analysis-repo";
+import { toPublicError, type Stage } from "@/lib/errors";
 
 export const maxDuration = 120; // generowanie trwa dziesiątki sekund
 
@@ -23,6 +24,8 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Podaj URL albo treść ogłoszenia" }, { status: 400 });
 
+  // Śledzimy etap, żeby błąd w logach i w UI mówił, GDZIE coś padło.
+  let stage: Stage = "fetch";
   try {
     // 2. Pozyskanie treści (fetch z ochroną SSRF albo tekst wklejony przez użytkownika).
     // Zawężenie unii (narrowing) na zmiennej lokalnej, bo TS nie przenosi go przez osobny boolean.
@@ -35,13 +38,17 @@ export async function POST(req: Request) {
     // 3. Cache: kluczem jest TREŚĆ, nie URL. Ten sam URL z nową treścią = nowa analiza,
     //    ta sama treść pod innym URL-em (np. repost) = trafienie w cache.
     // Model ("dostawca:model") jest częścią klucza: zmiana dostawcy nie zwróci starej analizy.
+    stage = "config";
     const model = analysisModelId();
     const key = cacheKey(model, job.text);
+    stage = "db-read";
     const hit = await findByCacheKey(key);
     if (hit) return NextResponse.json({ slug: hit.slug, cached: true });
 
     // 4. Model + zapis.
+    stage = "llm";
     const analysis = await analyzeJob(job.title, job.text);
+    stage = "db-write";
     const slug = await saveAnalysis({
       slug: makeSlug(analysis.title, key),
       cacheKey: key,
@@ -54,7 +61,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ slug, cached: false });
   } catch (err) {
     if (err instanceof FetchJobError) return NextResponse.json({ error: err.message, fallback: "paste" }, { status: 422 });
-    console.error(err);
-    return NextResponse.json({ error: "Analiza nie powiodła się" }, { status: 500 });
+    const pub = toPublicError(err, stage);
+    // Jedna linia z prefiksem: łatwo ją znaleźć w Vercel → Logs (szukaj "[analyze]").
+    console.error(`[analyze] stage=${stage} code=${pub.code}`, err);
+    return NextResponse.json({ error: pub.error, code: pub.code }, { status: pub.status });
   }
 }
