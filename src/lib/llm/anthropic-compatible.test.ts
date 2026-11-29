@@ -23,6 +23,7 @@ describe("AnthropicCompatibleLLM", () => {
     await expect(llm.generate(req)).resolves.toEqual({ title: "Dev", level: "senior" });
     const args = create.mock.calls[0][0];
     expect(args.tool_choice).toEqual({ type: "tool", name: "save" });
+    expect(args.thinking).toEqual({ type: "disabled" });
     expect(args.tools[0].input_schema.type).toBe("object");
     expect(args.tools[0].input_schema.$schema).toBeUndefined();
     expect(llm.id).toBe("test:m");
