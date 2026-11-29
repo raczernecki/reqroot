@@ -43,6 +43,13 @@
       "when": 1795989752845,
       "tag": "0005_user_analyses",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795989914224,
+      "tag": "0006_user_cvs",
+      "breakpoints": true
     }
   ]
 }

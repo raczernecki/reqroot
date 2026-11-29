@@ -35,6 +35,7 @@ async function UserNav() {
     <>
       <Link href="/" className={navCls}>Nowa analiza<span className={underline} /></Link>
       <Link href="/analizy" className={navCls}>Twoje analizy<span className={underline} /></Link>
+      <Link href="/profil" className={navCls}>Profil<span className={underline} /></Link>
       <span className="hidden text-xs text-muted-foreground md:inline" title={session.user.email}>{session.user.email}</span>
       <SignOutButton className={navCls} />
     </>

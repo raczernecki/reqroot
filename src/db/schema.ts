@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { CompanyResearch, DeepDive, Grade, QuestionBank } from "@/lib/schema";
 
 export const analyses = pgTable(
@@ -184,3 +184,26 @@ export const userAnalyses = pgTable(
     index("user_analyses_user_created_idx").on(t.userId, t.createdAt),
   ],
 );
+
+// Drizzle nie ma wbudowanego typu bytea, więc definiujemy własny (Postgres ↔ Buffer).
+// Do bazy wysyłamy Buffer: neon-http sam koduje go jako tekst "\x<hex>" (parametry idą w JSON-ie),
+// a PGlite/pg wysyłają go binarnie. Z bazy przychodzi Buffer/Uint8Array albo tekst hex, więc obsługujemy oba.
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array | string }>({
+  dataType: () => "bytea",
+  fromDriver: (v) => (typeof v === "string" ? Buffer.from(v.replace(/^\\x/, ""), "hex") : Buffer.from(v)),
+});
+
+// CV użytkownika: jedno na konto (user_id = klucz główny, nowe wgranie podmienia stare).
+// Plik w Postgresie, nie w Blob: przy limicie 4 MB to prostsze, a usunięcie konta (ON DELETE CASCADE)
+// kasuje CV w tej samej operacji, co ułatwia prawo do usunięcia danych z RODO.
+// Gotcha: SELECT * na tej tabeli ciągnie megabajty; wybieraj kolumny jawnie (bez `data`), gdy plik niepotrzebny.
+export const userCvs = pgTable("user_cvs", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  data: bytea("data").notNull(),
+  // Wyciągnięty tekst: pod przyszły profil kompetencji. Na razie NIE trafia do żadnego modelu (RODO).
+  text: text("text").notNull(),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+});
