@@ -1,5 +1,5 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { DeepDive } from "@/lib/schema";
+import type { DeepDive, Grade, QuestionBank } from "@/lib/schema";
 
 export const analyses = pgTable(
   "analyses",
@@ -47,3 +47,35 @@ export const deepDives = pgTable(
 );
 
 export type DeepDiveRow = typeof deepDives.$inferSelect;
+
+// Bank pytań i fiszek dla analizy (jeden na wersję promptu).
+export const questionBanks = pgTable(
+  "question_banks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    analysisId: uuid("analysis_id").notNull().references(() => analyses.id, { onDelete: "cascade" }),
+    model: text("model").notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    data: jsonb("data").$type<QuestionBank>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("question_banks_analysis_version_uq").on(t.analysisId, t.promptVersion)],
+);
+
+// Historia odpowiedzi i ocen: zalążek "pamięci umiejętności" (słabe tematy, postęp w czasie).
+// TODO (multiuser): userId.
+export const answerAttempts = pgTable(
+  "answer_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    analysisId: uuid("analysis_id").notNull().references(() => analyses.id, { onDelete: "cascade" }),
+    questionRef: text("question_ref").notNull(), // np. "bank:12", "analysis:3"
+    topic: text("topic"),
+    userAnswer: text("user_answer").notNull(),
+    score: integer("score").notNull(),
+    grade: jsonb("grade").$type<Grade>().notNull(),
+    model: text("model").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("answer_attempts_analysis_idx").on(t.analysisId, t.createdAt)],
+);

@@ -9,6 +9,9 @@ const BUCKETS = {
   analyze: { limit: LIMIT, prefix: "reqroot:analyze" },
   // Pogłębienia klika się częściej (kilka tematów na analizę), więc limit jest wyższy.
   "deep-dive": { limit: Number(process.env.DEEP_DIVE_LIMIT_PER_HOUR ?? 30), prefix: "reqroot:deep-dive" },
+  "question-bank": { limit: Number(process.env.QUESTION_BANK_LIMIT_PER_HOUR ?? 10), prefix: "reqroot:question-bank" },
+  // Ocena to małe wywołanie, a w trakcie treningu klika się je często.
+  grade: { limit: Number(process.env.GRADE_LIMIT_PER_HOUR ?? 120), prefix: "reqroot:grade" },
 } as const;
 type Bucket = keyof typeof BUCKETS;
 

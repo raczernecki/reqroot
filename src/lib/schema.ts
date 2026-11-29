@@ -134,3 +134,37 @@ export const DeepDiveSchema = z.object({
 });
 
 export type DeepDive = z.infer<typeof DeepDiveSchema>;
+
+// --- Bank pytań, fiszki i ocena odpowiedzi ---------------------------------
+
+export const QUESTION_CATEGORIES = ["technical", "system-design", "coding", "behavioral", "company"] as const;
+
+export const QuestionBankSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        category: z.enum(QUESTION_CATEGORIES),
+        topic: z.string().describe("Technologia lub obszar, np. 'NestJS', 'PostgreSQL', 'Współpraca w zespole'"),
+        difficulty: z.enum(["easy", "medium", "hard"]),
+        question: z.string(),
+        answer: z.string().describe("Wzorcowa odpowiedź w Markdown, na poziomie stanowiska; kod w blokach ```"),
+        keyPoints: z.array(z.string()).describe("3-6 punktów, które MUSI zawierać dobra odpowiedź; używane jako kryteria oceny"),
+      }),
+    )
+    .describe("25-35 pytań pokrywających wszystkie kluczowe wymagania ogłoszenia"),
+  flashcards: z
+    .array(z.object({ front: z.string(), back: z.string().describe("Zwięzła odpowiedź w Markdown, 1-4 zdania lub krótki kod") }))
+    .describe("25-40 fiszek z pojęć, definicji, porównań i 'gotchas' z tego stosu technologicznego"),
+});
+export type QuestionBank = z.infer<typeof QuestionBankSchema>;
+
+export const GradeSchema = z.object({
+  score: z.number().min(0).max(10).describe("Ocena 0-10 względem poziomu stanowiska"),
+  verdict: z.enum(["strong", "acceptable", "weak"]),
+  coveredPoints: z.array(z.string()),
+  missingPoints: z.array(z.string()),
+  mistakes: z.array(z.string()).describe("Błędy merytoryczne lub nieprecyzyjności; pusta lista jeśli brak"),
+  improvedAnswer: z.string().describe("Twoja odpowiedź poprawiona i uzupełniona, w Markdown, zachowując styl kandydata"),
+  tip: z.string().describe("Jedna konkretna rada na rozmowę"),
+});
+export type Grade = z.infer<typeof GradeSchema>;

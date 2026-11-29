@@ -37,6 +37,7 @@ export function AnalysisView({
     { id: "plan", label: "Plan nauki" },
     { id: "pytania", label: "Pytania" },
   ];
+  // Link do treningu jest też w nagłówku; tu tylko spis sekcji tej strony.
   const totalHours = a.studyPlan.reduce((sum, s) => sum + (s.estimatedHours || 0), 0);
 
   return (
@@ -58,6 +59,9 @@ export function AnalysisView({
           {" · "}{a.seniority}
         </p>
         <Markdown className="mt-2">{a.positionSummary}</Markdown>
+        <a href={`/analiza/${slug}/trening`} className="mt-3 inline-block rounded bg-black px-4 py-2 text-sm text-white">
+          Trening: quiz z oceną AI i fiszki →
+        </a>
       </header>
 
       {(a.companyInfo.aboutFromAd || a.companyInfo.questionsToAsk.length > 0) && (
