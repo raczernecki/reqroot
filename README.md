@@ -15,6 +15,7 @@ Sprawdzenie przed PR: `npx tsc --noEmit && npm test && npm run lint && npm run b
 
 ## Dokumentacja
 - [Case study #1: rdzeń analizatora](docs/case-study-01-core.md): architektura, bezpieczeństwo, cache, rate limiting i jak to odtworzyć samemu.
+- [Case study #2: wymienny dostawca LLM (DeepSeek + Anthropic)](docs/case-study-02-llm-provider.md)
 
 ## Licencja
 AGPL-3.0

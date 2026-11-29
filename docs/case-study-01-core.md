@@ -87,7 +87,7 @@ kruche, a fallback załatwia problem uczciwie.
   prompcie systemowym mówimy wprost, że to dane, nie polecenia.
 - **XSS z danych modelu:** linki z odpowiedzi renderujemy tylko, gdy mają protokół `https:`.
   `javascript:alert(1)` w `href` to wykonanie kodu w przeglądarce użytkownika.
-- Model konfigurowalny przez `ANALYSIS_MODEL` (domyślnie `claude-sonnet-5-5`).
+- Model konfigurowalny przez `ANALYSIS_MODEL` (domyślnie `claude-sonnet-5-5`). **Nieaktualne od etapu #2:** zob. [case study #2](case-study-02-llm-provider.md), gdzie wynik idzie przez wymuszony tool use, a dostawcę wybiera `LLM_PROVIDER`.
 
 ### 3.3 Cache: `src/lib/cache-key.ts`
 
