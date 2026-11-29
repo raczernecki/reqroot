@@ -63,7 +63,7 @@ export async function POST(req: Request) {
     if (err instanceof FetchJobError) return NextResponse.json({ error: err.message, fallback: "paste" }, { status: 422 });
     const pub = toPublicError(err, stage);
     // Jedna linia z prefiksem: łatwo ją znaleźć w Vercel → Logs (szukaj "[analyze]").
-    console.error(`[analyze] stage=${stage} code=${pub.code}`, err);
+    console.error(`[analyze] stage=${stage} code=${pub.code} msg=${pub.error}`, err);
     return NextResponse.json({ error: pub.error, code: pub.code }, { status: pub.status });
   }
 }

@@ -21,7 +21,10 @@ export function toPublicError(err: unknown, stage: Stage): PublicError {
     if (s === 401 || s === 403) return { status: 502, code: "llm_auth", error: "Dostawca AI odrzucił klucz API (sprawdź DEEPSEEK_API_KEY / ANTHROPIC_API_KEY)." };
     if (s === 402) return { status: 502, code: "llm_billing", error: "Brak środków na koncie dostawcy AI." };
     if (s === 429) return { status: 503, code: "llm_rate_limit", error: "Dostawca AI chwilowo ogranicza zapytania. Spróbuj za minutę." };
-    if (s === 400 || s === 422) return { status: 502, code: "llm_bad_request", error: `Dostawca AI odrzucił zapytanie (HTTP ${s}).` };
+    if (s === 400 || s === 422) {
+      // Powód 400 to zwykle opis niepoprawnego parametru, bez sekretów, więc pokazujemy go (skrócony).
+      return { status: 502, code: "llm_bad_request", error: `Dostawca AI odrzucił zapytanie (HTTP ${s}): ${providerMessage(err)}` };
+    }
     return { status: 502, code: "llm_unavailable", error: `Dostawca AI niedostępny (HTTP ${s ?? "?"}).` };
   }
   if (err instanceof LLMOutputError) {
@@ -36,4 +39,11 @@ export function toPublicError(err: unknown, stage: Stage): PublicError {
     return { status: 500, code: "db", error: "Błąd bazy danych." };
   }
   return { status: 500, code: `unknown_${stage}`, error: "Analiza nie powiodła się." };
+}
+
+/** Komunikat z body błędu dostawcy, oczyszczony z czegoś, co wygląda na klucz, i skrócony. */
+export function providerMessage(err: InstanceType<typeof Anthropic.APIError>): string {
+  const body = err.error as { error?: { message?: string }; message?: string } | undefined;
+  const raw = body?.error?.message ?? body?.message ?? err.message ?? "";
+  return raw.replace(/(sk-|key[=:]\s*)[A-Za-z0-9_-]{8,}/gi, "$1***").slice(0, 300);
 }

@@ -15,6 +15,12 @@ describe("toPublicError", () => {
     const err = Anthropic.APIError.generate(401, { error: { message: "bad key" } }, "bad key", new Headers());
     expect(toPublicError(err, "llm").code).toBe("llm_auth");
   });
+  it("400 pokazuje powód od dostawcy i maskuje klucze", () => {
+    const err = Anthropic.APIError.generate(400, { error: { message: "tool_choice not supported in thinking mode, key=sk-abcdefghijkl" } }, "x", new Headers());
+    const pub = toPublicError(err, "llm");
+    expect(pub.error).toContain("thinking mode");
+    expect(pub.error).not.toContain("abcdefghijkl");
+  });
   it("brak środków", () => {
     const err = Anthropic.APIError.generate(402, { error: { message: "Insufficient Balance" } }, "x", new Headers());
     expect(toPublicError(err, "llm").code).toBe("llm_billing");

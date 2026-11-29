@@ -38,7 +38,9 @@ export class AnthropicCompatibleLLM implements StructuredLLM {
         messages,
         tools: [tool],
         // Gotcha (DeepSeek): tool_choice "tool" działa tylko bez trybu thinking, inaczej 400.
+        // Nie polegamy na domyślnym trybie dostawcy: wyłączamy thinking jawnie.
         tool_choice: { type: "tool", name: req.toolName },
+        thinking: { type: "disabled" },
       });
 
       if (res.stop_reason === "max_tokens") {
