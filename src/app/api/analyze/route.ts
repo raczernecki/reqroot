@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { fetchJob, FetchJobError } from "@/lib/fetch-job";
 import { analyzeJob, analysisModelId } from "@/lib/analyze";
@@ -7,8 +7,12 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { apiUser, unauthorized } from "@/lib/session";
 import { findByCacheKey, linkAnalysisToUser, saveAnalysis } from "@/lib/analysis-repo";
 import { toPublicError, type Stage } from "@/lib/errors";
+import { runJob, startJob } from "@/lib/analysis-jobs";
 
-export const maxDuration = 120; // generowanie trwa dziesiątki sekund
+// Generowanie (v3: pytania z odpowiedziami) trwa dłużej niż 2 min, więc nie trzymamy żądania otwartego:
+// odpowiadamy od razu jobId, a LLM liczy w after(). after() dzieli ten limit czasu z żądaniem,
+// stąd 300 s (maksimum planu Hobby przy Fluid compute). Zob. docs/case-study-12-background-jobs.md.
+export const maxDuration = 300;
 
 const Body = z.union([
   z.object({ url: z.url() }),
@@ -35,7 +39,7 @@ export async function POST(req: Request) {
     // Zawężenie unii (narrowing) na zmiennej lokalnej, bo TS nie przenosi go przez osobny boolean.
     const input = parsed.data;
     const url = "url" in input ? input.url : null;
-    const job = "url" in input
+    const ad = "url" in input
       ? await fetchJob(input.url)
       : { source: "pasted" as const, title: input.title ?? "", text: input.text, companyUrl: null };
 
@@ -44,7 +48,7 @@ export async function POST(req: Request) {
     // Model ("dostawca:model") jest częścią klucza: zmiana dostawcy nie zwróci starej analizy.
     stage = "config";
     const model = analysisModelId();
-    const key = cacheKey(model, job.text);
+    const key = cacheKey(model, ad.text);
     stage = "db-read";
     const hit = await findByCacheKey(key);
     if (hit) {
@@ -54,22 +58,39 @@ export async function POST(req: Request) {
       return NextResponse.json({ slug: hit.slug, cached: true });
     }
 
-    // 4. Model + zapis.
-    stage = "llm";
-    const analysis = await analyzeJob(job.title, job.text);
     stage = "db-write";
-    const saved = await saveAnalysis({
-      slug: makeSlug(analysis.title, key),
-      cacheKey: key,
-      sourceUrl: url,
-      normalizedUrl: url ? normalizeUrl(url) : null,
-      extractionSource: job.source,
-      model,
-      companyUrl: job.companyUrl,
-      data: analysis,
-    });
-    await linkAnalysisToUser(user.id, saved.id);
-    return NextResponse.json({ slug: saved.slug, cached: false });
+    // 4. Zadanie w tle. Przy podwójnym kliknięciu startJob zwraca trwające zadanie (created=false)
+    //    i drugiego wywołania LLM nie odpalamy.
+    const job = await startJob(user.id, key);
+    if (job.created) {
+      // after(): kod wykona się PO wysłaniu odpowiedzi, ale w tej samej instancji funkcji.
+      // Closure trzyma treść ogłoszenia w pamięci, więc nie musimy jej zapisywać w bazie.
+      after(() => {
+        let jobStage: Stage = "llm";
+        return runJob(
+          job.id,
+          async () => {
+            const analysis = await analyzeJob(ad.title, ad.text);
+            jobStage = "db-write";
+            const saved = await saveAnalysis({
+              slug: makeSlug(analysis.title, key),
+              cacheKey: key,
+              sourceUrl: url,
+              normalizedUrl: url ? normalizeUrl(url) : null,
+              extractionSource: ad.source,
+              model,
+              companyUrl: ad.companyUrl,
+              data: analysis,
+            });
+            await linkAnalysisToUser(user.id, saved.id);
+            return saved.slug;
+          },
+          (err) => toPublicError(err, jobStage),
+        );
+      });
+    }
+    // 202 Accepted: żądanie przyjęte, wynik będzie później (klient odpytuje /api/analyze/jobs/[id]).
+    return NextResponse.json({ jobId: job.id }, { status: 202 });
   } catch (err) {
     if (err instanceof FetchJobError) return NextResponse.json({ error: err.message, fallback: "paste" }, { status: 422 });
     const pub = toPublicError(err, stage);
