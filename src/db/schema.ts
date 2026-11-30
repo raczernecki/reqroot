@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { CompanyResearch, DeepDive, Grade, QuestionBank } from "@/lib/schema";
 
@@ -207,3 +208,32 @@ export const userCvs = pgTable("user_cvs", {
   text: text("text").notNull(),
   uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Zadania analizy w tle (POST /api/analyze zwraca od razu jobId, a generowanie leci w after()).
+// Osobna tabela zamiast statusu w `analyses`: wiersz analizy zostaje niezmiennikiem "zawsze kompletny",
+// więc historia, trening i pogłębienia nie muszą obsługiwać stanu "jeszcze się liczy".
+// Treści ogłoszenia tu NIE trzymamy: żyje tylko w pamięci funkcji na czas generowania.
+export type AnalysisJobStatus = "pending" | "done" | "failed";
+
+export const analysisJobs = pgTable(
+  "analysis_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    cacheKey: text("cache_key").notNull(),
+    status: text("status").$type<AnalysisJobStatus>().notNull().default("pending"),
+    // Wypełniane po sukcesie: dokąd przekierować użytkownika.
+    analysisSlug: text("analysis_slug"),
+    // Po porażce: bezpieczny komunikat i kod (ten sam format co odpowiedzi błędów API).
+    errorCode: text("error_code"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Indeks częściowy (partial unique index): najwyżej JEDNO trwające zadanie na użytkownika i ogłoszenie.
+    // Podwójne kliknięcie "Analizuj" nie odpali dwóch kosztownych wywołań LLM, nawet przy wyścigu żądań.
+    uniqueIndex("analysis_jobs_pending_uq").on(t.userId, t.cacheKey).where(sql`${t.status} = 'pending'`),
+    index("analysis_jobs_user_created_idx").on(t.userId, t.createdAt),
+  ],
+);
